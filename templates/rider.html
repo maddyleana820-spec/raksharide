@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}GoldenHour - Rider{% endblock %}
+{% block body %}
+<div class="wrap" id="app" data-sms="{{ sms_number }}">
+
+  <div id="secureWarn" class="card" style="display:none;border-color:var(--amber)">
+    <b>Motion sensors need HTTPS.</b>
+    <span class="small muted">This page is not on a secure connection, so phone sensors are blocked. You can still try the
+    <b>simulator</b> below, or open the app through an HTTPS link (see README &rarr; "Test on a real phone").</span>
+  </div>
+
+  <div class="card">
+    <h2>1 &middot; Rider profile <span class="muted small" style="text-transform:none">(saved on this phone only)</span></h2>
+    <label for="name">Name</label><input id="name" autocomplete="name" placeholder="e.g. Leana">
+    <div class="row">
+      <div><label for="phone">My phone</label><input id="phone" inputmode="tel" placeholder="98xxxxxx"></div>
+      <div><label for="blood">Blood group</label>
+        <select id="blood"><option value="">-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+        <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
+    </div>
+    <label for="contact">Emergency contact number</label><input id="contact" inputmode="tel" placeholder="family member's number">
+  </div>
+
+  <div class="card">
+    <h2>2 &middot; Trip monitoring</h2>
+    <div class="chips" style="margin-bottom:10px">
+      <span class="chip" id="chipState">Detector: <b>off</b></span>
+      <span class="chip" id="chipGps">Speed: <b>-</b></span>
+      <span class="chip" id="chipG">Motion: <b>-</b></span>
+      <span class="chip" id="chipNet">Network: <b>-</b></span>
+    </div>
+    <canvas id="g" width="600" height="180"></canvas>
+    <div class="note">Live acceleration (g). Red line = 4 g impact threshold. A spike alone does NOT raise an alert.</div>
+    <br>
+    <button class="btn primary block" id="btnStart">Start trip monitoring</button>
+    <button class="btn block" id="btnStop" style="display:none">Stop monitoring</button>
+    <div class="note">Keep the phone mounted, screen on. If a crash is detected you get 20 seconds to cancel before the alert goes out.</div>
+  </div>
+
+  <div class="card">
+    <h2>Try it without crashing &middot; simulator</h2>
+    <div class="grid2">
+      <button class="btn danger" id="simCrash">Crash at 58 km/h</button>
+      <button class="btn" id="simBump">Speed bump</button>
+      <button class="btn" id="simDrop">Phone dropped</button>
+      <button class="btn" id="simBrake">Hard braking</button>
+    </div>
+    <div class="note"><b>Simulated sensor data</b> (4&times; speed) run through the <b>same detector code</b> as real sensors.
+      Alerts from the simulator are flagged <i>SIM</i> in the control room.</div>
+  </div>
+
+  <div class="card" id="sentCard" style="display:none"></div>
+
+  <div class="card">
+    <h2>Record a test trace <span class="muted small" style="text-transform:none">(for the README results)</span></h2>
+    <button class="btn block" id="btnRec">Start recording sensors</button>
+    <div class="note">Records motion + GPS speed to a CSV (e.g. phone-drop test, bump test). Replay with
+      <code>python eval/replay_csv.py file.csv</code>. Needs monitoring started.</div>
+  </div>
+
+  <div class="card"><h2>Log</h2><div class="log" id="log"></div></div>
+</div>
+
+<div id="overlay" role="alertdialog" aria-live="assertive">
+  <h1>CRASH DETECTED</h1>
+  <div id="ovInfo" class="small" style="margin-bottom:8px"></div>
+  <div>Alerting emergency control room in</div>
+  <div class="count" id="count">20</div>
+  <button id="btnImOk">I'M OK &mdash; CANCEL</button>
+</div>
+
+<script src="{{ url_for('static', filename='detector.js') }}"></script>
+<script src="{{ url_for('static', filename='rider.js') }}"></script>
+{% endblock %}

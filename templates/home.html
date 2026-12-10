@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="hero">
+  <h1>Golden<span style="color:var(--red)">Hour</span></h1>
+  <p><b>Theme 3 &mdash; Emergency Care that Saves Crash Victims.</b></p>
+  <p>Detects a crash on the rider's phone, alerts a control room (over data <i>or</i> SMS when there is no signal),
+     and helps the dispatcher pick the nearest ambulance and the best-equipped hospital.</p>
+  <p class="small">Protects: two-wheeler riders and other road users on rural highways &middot; Sample data only &mdash; see README.</p>
+</div>
+<div class="wrap">
+  <a class="btn primary block" href="{{ url_for('rider') }}">Open the rider app (phone)</a><br>
+  <a class="btn block" href="{{ url_for('dispatch') }}">Open the control-room dashboard</a>
+</div>
+{% endblock %}

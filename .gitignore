@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.db
+.venv/
+eval/parity.json
+eval/_tmp/
+.pytest_cache/

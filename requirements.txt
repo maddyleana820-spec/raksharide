@@ -1,0 +1,4 @@
+Flask>=3.0
+gunicorn>=22.0   # production server (Linux hosts like Render / PythonAnywhere)
+pytest>=8.0      # tests only
+numpy>=1.26      # eval/ synthetic traces only

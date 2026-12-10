@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}GoldenHour - Control room{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
+{% block navr %}
+<button class="l" id="btnSound">Sound: off</button>
+<button class="l" id="btnReset" title="Clear all incidents (demo)">Reset demo</button>
+<form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="l" type="submit">Log out</button></form>
+{% endblock %}
+{% block body %}
+<div class="wrap wide">
+  <div class="kpis">
+    <div class="kpi"><b id="kOpen">0</b><span>Open incidents</span></div>
+    <div class="kpi"><b id="kWait">0</b><span>Awaiting dispatch</span></div>
+    <div class="kpi"><b id="kTtd">-</b><span>Median time to dispatch</span></div>
+    <div class="kpi"><b id="kEta">-</b><span>Median ambulance ETA</span></div>
+  </div>
+  <div class="dgrid">
+    <div class="dleft" id="list"><div class="muted card">No open incidents. Alerts from the rider app appear here instantly.</div></div>
+    <div class="dright">
+      <div id="map"></div>
+      <div class="card detail" id="detail" style="margin:0"><span class="muted">Select an incident.</span></div>
+    </div>
+  </div>
+  <p class="note">Hospitals and ambulances shown are <b>sample data</b>. ETA = straight-line distance &times; 1.4 at 40 km/h (no live routing).
+     The system suggests; the dispatcher decides.</p>
+</div>
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='dispatch.js') }}"></script>
+{% endblock %}

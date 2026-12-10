@@ -1,0 +1,6 @@
+id,callsign,base,lat,lon,status
+1,AMB-01,Mettupalayam,11.2990,76.9380,available
+2,AMB-02,Coonoor,11.3530,76.7959,available
+3,AMB-03,Kotagiri,11.4210,76.8610,available
+4,AMB-04,Ooty,11.4102,76.6950,available
+5,AMB-05,Coimbatore,11.0168,76.9558,busy

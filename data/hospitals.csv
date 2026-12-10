@@ -1,0 +1,10 @@
+id,name,lat,lon,level,icu,open24,phone,source
+1,Sample Trauma Centre - Coimbatore,11.0168,76.9558,trauma,1,1,0422-0000001,SAMPLE (replace with official registry)
+2,Sample Multi-specialty Hospital - Coimbatore North,11.0800,76.9900,multi,1,1,0422-0000002,SAMPLE (replace with official registry)
+3,Sample District Hospital - Mettupalayam,11.2990,76.9380,district,0,1,04254-000003,SAMPLE (replace with official registry)
+4,Sample PHC - Kallar,11.3260,76.8830,phc,0,0,04254-000004,SAMPLE (replace with official registry)
+5,Sample Taluk Hospital - Coonoor,11.3530,76.7959,district,0,1,0423-0000005,SAMPLE (replace with official registry)
+6,Sample PHC - Kotagiri,11.4210,76.8610,phc,0,1,04266-000006,SAMPLE (replace with official registry)
+7,Sample Multi-specialty Hospital - Ooty,11.4000,76.7000,multi,1,1,0423-0000007,SAMPLE (replace with official registry)
+8,Sample Government Hospital - Ooty,11.4102,76.6950,district,1,1,0423-0000008,SAMPLE (replace with official registry)
+9,Sample District Hospital - Annur,11.2310,77.1060,district,0,1,04254-000009,SAMPLE (replace with official registry)

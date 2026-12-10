@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Control room login{% endblock %}
+{% block body %}
+<div class="wrap">
+  <form class="card" method="post">
+    <h2>Control room login</h2>
+    <label for="pin">Dispatcher PIN</label>
+    <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" autofocus>
+    {% if error %}<p style="color:var(--red)">{{ error }}</p>{% endif %}
+    <br><button class="btn primary block" type="submit">Sign in</button>
+    <p class="note">Demo PIN is set by the GH_PIN environment variable (default 1234).</p>
+  </form>
+</div>
+{% endblock %}
