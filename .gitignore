@@ -5,3 +5,4 @@ __pycache__/
 eval/parity.json
 eval/_tmp/
 .pytest_cache/
+dist/
