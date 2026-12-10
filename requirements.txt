@@ -2,3 +2,9 @@ Flask>=3.0
 gunicorn>=22.0   # production server (Linux hosts like Render / PythonAnywhere)
 pytest>=8.0      # tests only
 numpy>=1.26      # eval/ synthetic traces only
+# Only to RETRAIN the experimental learned detector (python -m ml.train); the app runs without them:
+# torch>=2.2
+# scikit-learn>=1.4
+# Camera worker (integrations/camera_worker.py) and demo camera frames:
+# opencv-python-headless>=4.9   # only to run the camera worker
+# Pillow>=10.0                  # optional: picture on the "Simulate camera" demo event

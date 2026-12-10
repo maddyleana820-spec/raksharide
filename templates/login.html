@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Control room login{% endblock %}
 {% block body %}
-<div class="wrap">
+<div class="wrap" style="padding-top:48px">
   <form class="card" method="post">
-    <h2>Control room login</h2>
+    <h2>{{ icon('siren') }} Control room login</h2>
     <label for="pin">Dispatcher PIN</label>
     <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" autofocus>
-    {% if error %}<p style="color:var(--red)">{{ error }}</p>{% endif %}
-    <br><button class="btn primary block" type="submit">Sign in</button>
-    <p class="note">Demo PIN is set by the GH_PIN environment variable (default 1234).</p>
+    {% if error %}<p style="color:var(--red);margin:10px 0 0">{{ error }}</p>{% endif %}
+    <br><button class="btn gold block" type="submit">Sign in</button>
+    <p class="note">The PIN is set by the GH_PIN environment variable (demo default 1234 &mdash; change it when deploying).</p>
   </form>
 </div>
 {% endblock %}

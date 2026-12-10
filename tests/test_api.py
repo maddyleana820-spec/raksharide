@@ -28,7 +28,8 @@ def alert(c, cid="abc", **over):
 
 def test_pages_render(client):
     assert client.get("/").status_code == 200
-    assert client.get("/rider").status_code == 200
+    assert client.get("/rider").status_code == 302                 # needs a rider account now ...
+    assert client.get("/rider?guest=1").status_code == 200          # ... except the no-account demo
     assert client.get("/sw.js").headers["Service-Worker-Allowed"] == "/"
     assert client.get("/healthz").json["ok"]
 

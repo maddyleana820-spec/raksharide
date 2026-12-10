@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Report a road crash - GoldenHour{% endblock %}
+{% block body %}
+<div class="wrap" id="rep">
+  <div class="seg" id="langSeg" style="grid-template-columns:repeat(3,1fr);margin-top:12px" role="radiogroup" aria-label="Language">
+    <button type="button" data-lang="en">English</button><button type="button" data-lang="ta">தமிழ்</button><button type="button" data-lang="hi">हिन्दी</button>
+  </div>
+  <div class="card hero-card">
+    <div class="ring">{{ icon('alert') }}</div>
+    <h1 data-i="title">See a road crash?</h1>
+    <p data-i="intro">No app or login needed. This sends the <b>location of this phone</b> to the ambulance control room.
+       <b>If someone is badly hurt, also call 112 / 108.</b></p>
+    <a class="btn danger block" href="tel:112">{{ icon('phone') }} <span data-i="call">Call 112 now</span></a>
+  </div>
+
+  <div class="card" id="formCard">
+    <h2>{{ icon('pin') }} Tell the control room</h2>
+    <div class="banner" id="gpsBox">{{ icon('pin') }}<div id="gpsTxt">Getting your location&hellip;</div></div>
+    <label for="people">How many people look hurt?</label>
+    <select id="people"><option value="major">Not sure / one person</option><option value="critical">Several people / someone not moving</option><option value="minor">Minor, people are walking</option></select>
+    <label for="note">What do you see? <span class="muted">(optional, 200 characters)</span></label>
+    <textarea id="note" maxlength="200" rows="2" placeholder="e.g. truck and bike, near the petrol bunk"></textarea>
+    <label class="switch"><input type="checkbox" id="photoOn"><span class="t"><b>Add a photo</b><span>One still, sent only to the control room. Do not put yourself in danger for it.</span></span></label>
+    <input type="file" id="photo" accept="image/*" capture="environment" style="display:none">
+    <div class="note" id="photoMsg"></div>
+    <br><button class="btn danger block" id="send" disabled>{{ icon('siren') }} <span data-i="send">Send crash report</span></button>
+    <div class="note" data-i="privacy">Your name and number are not collected. Because anyone can use this page, the control room treats bystander reports as <b>unverified</b> until a second signal (rider app, camera, or a call-back) agrees. Misuse is rate-limited.</div>
+  </div>
+
+  <div class="card sent" id="done" style="display:none">
+    <div class="big" style="color:var(--green)" data-i="received">Report received</div>
+    <div class="muted" id="doneStat">Waiting for the control room&hellip;</div>
+    <div class="note" data-i="staysafe">Stay safe and keep clear of traffic. Do not move an injured person unless there is fire or immediate danger.</div>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='report.js') }}"></script>
+{% endblock %}

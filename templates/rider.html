@@ -1,16 +1,60 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}GoldenHour - Rider{% endblock %}
+{% block navr %}<span class="chip" id="chipNet">Network: <b>-</b></span>{% endblock %}
 {% block body %}
-<div class="wrap" id="app" data-sms="{{ sms_number }}">
+<div class="wrap" id="app" data-sms="{{ sms_number }}"{% if acct %} data-account="1" data-countdown="{{ countdown_s }}" data-hold="3000" data-profile='{{ {"name": acct.name, "phone": acct.phone, "blood": acct.blood, "contact": acct.contact}|tojson }}'{% endif %}>
 
-  <div id="secureWarn" class="card" style="display:none;border-color:var(--amber)">
-    <b>Motion sensors need HTTPS.</b>
-    <span class="small muted">This page is not on a secure connection, so phone sensors are blocked. You can still try the
-    <b>simulator</b> below, or open the app through an HTTPS link (see README &rarr; "Test on a real phone").</span>
+  <div id="secureWarn" class="banner warn" style="display:none">{{ icon('alert') }}
+    <div><b>Motion sensors need HTTPS.</b> This page is not on a secure connection, so phone sensors are blocked. You can still try the
+    <b>simulator</b> below, or open the app through an HTTPS link (README &rarr; "Test on a real phone").</div>
+  </div>
+
+  <div class="card hero-card">
+    <div class="ring" id="ring">{{ icon('shield') }}</div>
+    <h1 id="heroTitle">Monitoring is off</h1>
+    {% if acct %}<div class="chip" id="whoami" style="margin-bottom:8px">{{ icon('phone') }} {{ acct.name }} &middot; {{ acct.reg_no }}</div>{% endif %}
+    <p id="heroSub">Mount the phone, keep the screen on, and start a trip. A crash starts a 20-second countdown before anyone is alerted.</p>
+    <div class="tiles">
+      <div class="tile" id="tState"><b id="vState">off</b><span>Detector</span></div>
+      <div class="tile"><b id="vGps">-</b><span>Speed km/h</span></div>
+      <div class="tile"><b id="vG">1.0</b><span>Motion g</span></div>
+    </div>
+    <canvas id="g" width="600" height="180"></canvas>
+    <div class="note">Live acceleration. Dashed line = 4 g. A spike alone never raises an alert.</div>
   </div>
 
   <div class="card">
-    <h2>1 &middot; Rider profile <span class="muted small" style="text-transform:none">(saved on this phone only)</span></h2>
+    <h2>{{ icon('brain') }} Crash detector</h2>
+    <div class="seg" id="detSeg" role="radiogroup" aria-label="Crash detector">
+      <button type="button" class="r" data-mode="rules" role="radio">Rules<small>default</small></button>
+      <button type="button" class="v1" data-mode="ml-v1" role="radio">Learned v1<small>safer</small></button>
+      <button type="button" class="v2" data-mode="ml-v2" role="radio">Learned v2<small>sensitive</small></button>
+      <button type="button" class="v3" data-mode="ml-v3" role="radio">Learned v3<small>newest</small></button>
+    </div>
+    <div class="note" id="detMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>{{ icon('camera') }} Dashcam evidence <span class="chip gold" style="margin-left:auto;text-transform:none;letter-spacing:0">optional</span></h2>
+    <label class="switch" style="margin:0"><input type="checkbox" id="camToggle">
+      <span class="t"><b>Attach one photo to my alert</b><span>Uses the rear camera. Off by default.</span></span></label>
+    <div class="campreview" id="camPreview"><video id="camVideo" playsinline muted autoplay></video>
+      <div class="small muted" id="camMsg">Camera starting&hellip;</div></div>
+    <div class="note">Nothing is recorded or uploaded while you ride. The camera keeps only the latest frame in memory; <b>one</b> still is sent with the alert, and only to the control room.</div>
+  </div>
+
+  {% if acct %}
+  <div class="card" id="vehCard">
+    <h2>{{ icon('phone') }} My bike &amp; tracker <a class="chip" href="/onboarding" style="margin-left:auto;text-transform:none;letter-spacing:0">Edit profile</a></h2>
+    <div id="vehBody" class="small muted">Loading&hellip;</div>
+    <div class="note">The engine is only ever cut when the tracker's own GPS shows the bike has <b>stopped</b>. Holding the button for 3 seconds restores it.</div>
+  </div>
+  <div class="card" id="sfNote" style="display:none"></div>
+  {% endif %}
+
+  <details class="card" id="profileCard"{% if acct %} style="display:none"{% endif %}>
+    <summary>{{ icon('phone') }} Rider profile <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">&middot; saved on this phone only</span></summary>
     <label for="name">Name</label><input id="name" autocomplete="name" placeholder="e.g. Leana">
     <div class="row">
       <div><label for="phone">My phone</label><input id="phone" inputmode="tel" placeholder="98xxxxxx"></div>
@@ -19,56 +63,58 @@
         <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
     </div>
     <label for="contact">Emergency contact number</label><input id="contact" inputmode="tel" placeholder="family member's number">
-  </div>
-
-  <div class="card">
-    <h2>2 &middot; Trip monitoring</h2>
-    <div class="chips" style="margin-bottom:10px">
-      <span class="chip" id="chipState">Detector: <b>off</b></span>
-      <span class="chip" id="chipGps">Speed: <b>-</b></span>
-      <span class="chip" id="chipG">Motion: <b>-</b></span>
-      <span class="chip" id="chipNet">Network: <b>-</b></span>
-    </div>
-    <canvas id="g" width="600" height="180"></canvas>
-    <div class="note">Live acceleration (g). Red line = 4 g impact threshold. A spike alone does NOT raise an alert.</div>
-    <br>
-    <button class="btn primary block" id="btnStart">Start trip monitoring</button>
-    <button class="btn block" id="btnStop" style="display:none">Stop monitoring</button>
-    <div class="note">Keep the phone mounted, screen on. If a crash is detected you get 20 seconds to cancel before the alert goes out.</div>
-  </div>
-
-  <div class="card">
-    <h2>Try it without crashing &middot; simulator</h2>
-    <div class="grid2">
-      <button class="btn danger" id="simCrash">Crash at 58 km/h</button>
-      <button class="btn" id="simBump">Speed bump</button>
-      <button class="btn" id="simDrop">Phone dropped</button>
-      <button class="btn" id="simBrake">Hard braking</button>
-    </div>
-    <div class="note"><b>Simulated sensor data</b> (4&times; speed) run through the <b>same detector code</b> as real sensors.
-      Alerts from the simulator are flagged <i>SIM</i> in the control room.</div>
-  </div>
+  </details>
 
   <div class="card" id="sentCard" style="display:none"></div>
 
   <div class="card">
-    <h2>Record a test trace <span class="muted small" style="text-transform:none">(for the README results)</span></h2>
-    <button class="btn block" id="btnRec">Start recording sensors</button>
-    <div class="note">Records motion + GPS speed to a CSV (e.g. phone-drop test, bump test). Replay with
-      <code>python eval/replay_csv.py file.csv</code>. Needs monitoring started.</div>
+    <h2>{{ icon('zap') }} Try it without crashing</h2>
+    <div class="simgrid">
+      <button class="simtile crash" id="simCrash">{{ icon('crash') }}Crash at 58 km/h<small>Should alert</small></button>
+      <button class="simtile" id="simBump">{{ icon('bump') }}Speed bump<small>Should NOT alert</small></button>
+      <button class="simtile{% if acct %} crash{% endif %}" id="simDrop">{{ icon('drop') }}Phone dropped<small>{% if acct %}Starts the timer{% else %}Should NOT alert{% endif %}</small></button>
+      <button class="simtile" id="simBrake">{{ icon('brake') }}Hard braking<small>Should NOT alert</small></button>
+    </div>
+    <div class="note"><b>Simulated sensor data</b> (4&times; speed) goes through the <b>same detector code</b> as real sensors. Simulator alerts are flagged <i>SIM</i> in the control room.</div>
   </div>
 
-  <div class="card"><h2>Log</h2><div class="log" id="log"></div></div>
+  <details class="card">
+    <summary>{{ icon('activity') }} Developer tools &middot; record a trace &amp; log</summary>
+    <button class="btn block" id="btnRec">Start recording sensors</button>
+    <div class="note">Records motion + GPS speed to a CSV (phone-drop test, bump test). Replay with <code>python eval/replay_csv.py file.csv</code>. Needs monitoring started.</div>
+    <div class="log" id="log" style="margin-top:10px"></div>
+  </details>
 </div>
+
+<div class="sticky-bar"><div class="in">
+  <button class="btn gold block" id="btnStart" style="padding:16px">{{ icon('shield') }} Start trip monitoring</button>
+  <button class="btn block" id="btnStop" style="display:none;padding:16px">Stop monitoring</button>
+</div></div>
 
 <div id="overlay" role="alertdialog" aria-live="assertive">
   <h1>CRASH DETECTED</h1>
-  <div id="ovInfo" class="small" style="margin-bottom:8px"></div>
-  <div>Alerting emergency control room in</div>
-  <div class="count" id="count">20</div>
+  <div id="ovInfo" class="small" style="opacity:.9"></div>
+  <div class="cdring"><svg viewBox="0 0 220 220"><circle class="bg" cx="110" cy="110" r="100"/><circle class="fg" id="cdFg" cx="110" cy="110" r="100" stroke-dasharray="628.3" stroke-dashoffset="0"/></svg>
+    <div class="count" id="count">20</div></div>
+  <div style="margin-bottom:6px">Alerting the emergency control room</div>
   <button id="btnImOk">I'M OK &mdash; CANCEL</button>
 </div>
 
 <script src="{{ url_for('static', filename='detector.js') }}"></script>
+<script src="{{ url_for('static', filename='mldetector.js') }}"></script>
+{% if acct %}
+<div id="safetyOv" role="alertdialog" aria-live="assertive">
+  <h1 id="sfTitle">SAFETY TIMER</h1>
+  <div id="sfSim" class="chip gold" style="display:none">SIMULATION</div>
+  <div class="cdring"><svg viewBox="0 0 220 220"><circle class="bg" cx="110" cy="110" r="100"/><circle class="fg" id="sfFg" cx="110" cy="110" r="100" stroke-dasharray="628.3" stroke-dashoffset="0"/></svg>
+    <div class="count" id="sfCount">{{ countdown_s|int }}</div></div>
+  <div id="sfMsg" style="margin-bottom:8px;max-width:380px"></div>
+  <button type="button" id="sfHold" class="hold"><div class="fill" id="sfFill"></div><span id="sfHoldTxt">Hold 3 seconds to cancel</span></button>
+  <div id="sfDone" style="display:none"><button type="button" id="sfClose">Close</button></div>
+  <div class="small" style="opacity:.8;margin-top:12px;max-width:380px">Screen broken? Press and hold the handlebar button for 3 seconds instead. The countdown runs on the server and does not need this screen.</div>
+</div>
+<script src="{{ url_for('static', filename='safetywatch.js') }}"></script>
+<script src="{{ url_for('static', filename='safety.js') }}"></script>
+{% endif %}
 <script src="{{ url_for('static', filename='rider.js') }}"></script>
 {% endblock %}

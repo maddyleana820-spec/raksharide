@@ -6,3 +6,7 @@ eval/parity.json
 eval/_tmp/
 .pytest_cache/
 dist/
+ml/_cache/
+
+# tracker firmware credentials
+hardware/firmware/goldenhour_tracker/secrets.h

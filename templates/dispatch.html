@@ -1,31 +1,51 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}GoldenHour - Control room{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
 {% endblock %}
 {% block navr %}
-<button class="l" id="btnSound">Sound: off</button>
-<button class="l" id="btnReset" title="Clear all incidents (demo)">Reset demo</button>
-<form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="l" type="submit">Log out</button></form>
+<span class="live" id="livePill"><i></i><span>Live</span></span>
+<button class="l" id="btnSound">{{ icon('volume') }}<span>Sound off</span></button>
+<button class="l" id="btnCamDemo" title="Create a SIMULATED camera event (next to the selected incident if any)">{{ icon('camera') }}<span>Simulate camera</span></button>
+<button class="l" id="btnReset" title="Clear all incidents (demo)">{{ icon('trash') }}<span>Reset demo</span></button>
+<form method="post" action="{{ url_for('logout') }}" style="margin:0"><button class="l" type="submit">{{ icon('logout') }}<span>Log out</span></button></form>
 {% endblock %}
 {% block body %}
 <div class="wrap wide">
   <div class="kpis">
-    <div class="kpi"><b id="kOpen">0</b><span>Open incidents</span></div>
-    <div class="kpi"><b id="kWait">0</b><span>Awaiting dispatch</span></div>
-    <div class="kpi"><b id="kTtd">-</b><span>Median time to dispatch</span></div>
-    <div class="kpi"><b id="kEta">-</b><span>Median ambulance ETA</span></div>
+    <div class="kpi"><div class="ico r">{{ icon('siren') }}</div><div><b id="kOpen">0</b><span>Open incidents</span></div></div>
+    <div class="kpi"><div class="ico g">{{ icon('bell') }}</div><div><b id="kWait">0</b><span>Awaiting dispatch</span></div></div>
+    <div class="kpi"><div class="ico">{{ icon('clock') }}</div><div><b id="kTtd">-</b><span>Median time to dispatch</span></div></div>
+    <div class="kpi"><div class="ico k">{{ icon('ambulance') }}</div><div><b id="kEta">-</b><span>Median ambulance ETA</span></div></div>
+    <div class="kpi"><div class="ico v">{{ icon('camera') }}</div><div><b id="kCam">0</b><span>Camera events (10 min)</span></div></div>
   </div>
   <div class="dgrid">
-    <div class="dleft" id="list"><div class="muted card">No open incidents. Alerts from the rider app appear here instantly.</div></div>
-    <div class="dright">
+    <div class="col">
+      <div class="colhead">{{ icon('layers') }} Incident queue <span class="sp"></span><span class="chip" id="qCount">0</span></div>
+      <div class="scroll" id="list"></div>
+    </div>
+    <div class="col">
+      <div class="mapbar">
+        <button class="toggle on" data-layer="c" type="button">{{ icon('camera') }} Cameras</button>
+        <button class="toggle on" data-layer="h" type="button">{{ icon('hospital') }} Hospitals</button>
+        <button class="toggle on" data-layer="a" type="button">{{ icon('ambulance') }} Ambulances</button>
+        <button class="toggle" data-layer="b" type="button" title="Cells of about 550 m with 2 or more real incidents">{{ icon('alert') }} Crash hotspots</button>
+        <a class="toggle" href="/api/export/incidents.csv" download title="No names, phones or medical details">{{ icon('layers') }} Export CSV</a>
+      </div>
       <div id="map"></div>
-      <div class="card detail" id="detail" style="margin:0"><span class="muted">Select an incident.</span></div>
+      <div class="colhead">{{ icon('video') }} Camera feed <span class="sp"></span><span class="chip" id="camCount">0 cameras</span></div>
+      <div class="cams" id="cams"></div>
+    </div>
+    <div class="col">
+      <div class="colhead">{{ icon('activity') }} Incident detail</div>
+      <div class="detail-card" id="detail"><div class="empty">{{ icon('siren') }}<div>Select an incident from the queue.</div></div></div>
     </div>
   </div>
-  <p class="note">Hospitals and ambulances shown are <b>sample data</b>. ETA = straight-line distance &times; 1.4 at 40 km/h (no live routing).
-     The system suggests; the dispatcher decides.</p>
+  <p class="note">Hospitals, ambulances and cameras shown are <b>sample data</b>. ETA = straight-line distance &times; 1.4 at 40 km/h (no live routing).
+     The system suggests; the dispatcher decides. Camera-only incidents are <b>unverified</b> until someone checks the frame.</p>
 </div>
+<div class="lightbox" id="lightbox"><div><img id="lbImg" alt="snapshot"><p id="lbCap"></p></div></div>
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='dispatch.js') }}"></script>
 {% endblock %}

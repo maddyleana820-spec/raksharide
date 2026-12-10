@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Set up your profile - GoldenHour{% endblock %}
+{% block navr %}<form method="post" action="{{ url_for('account_logout') }}" style="margin:0"><button class="btn small ghost" type="submit">{{ icon('logout') }} Log out</button></form>{% endblock %}
+{% block body %}
+<div class="wrap" id="ob">
+  <div class="card hero-card">
+    <h1 id="obTitle">Set up your profile</h1>
+    <p id="obSub">Five short steps. Medical details and insurance are optional: you can skip them and add them later.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+
+  <details class="card step" id="s-basic" data-step="basic">
+    <summary><span class="n">1</span> Basic details <span class="st" id="st-basic"></span></summary>
+    <label for="b-name">Full name</label><input id="b-name" autocomplete="name">
+    <div class="row"><div><label for="b-phone">Mobile number</label><input id="b-phone" inputmode="tel" autocomplete="tel" placeholder="98xxxxxxxx"></div>
+      <div><label for="b-dob">Date of birth</label><input id="b-dob" type="date" autocomplete="bday"></div></div>
+    <div class="row"><div><label for="b-gender">Gender</label><select id="b-gender"><option value="">Choose&hellip;</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option><option value="prefer_not">Prefer not to say</option></select></div>
+      <div><label for="b-city">City / town</label><input id="b-city" autocomplete="address-level2"></div></div>
+    <div class="err" id="e-basic"></div>
+    <br><button class="btn gold block" data-save="basic">Save and continue</button>
+  </details>
+
+  <details class="card step" id="s-vehicle" data-step="vehicle">
+    <summary><span class="n">2</span> Vehicle <span class="st" id="st-vehicle"></span></summary>
+    <label for="v-reg">Registration number</label><input id="v-reg" placeholder="TN37AB1234" autocapitalize="characters" style="text-transform:uppercase">
+    <div class="row"><div><label for="v-kind">Type</label><select id="v-kind"><option value="motorcycle">Motorcycle</option><option value="scooter">Scooter</option><option value="moped">Moped</option><option value="e-bike">E-bike</option><option value="other">Other</option></select></div>
+      <div><label for="v-colour">Colour</label><input id="v-colour"></div></div>
+    <label for="v-model">Make and model <span class="muted">(optional)</span></label><input id="v-model" placeholder="e.g. Honda Shine">
+    <label for="v-fleet">Locator / fleet app ID <span class="muted">(optional)</span></label><input id="v-fleet" placeholder="the device ID your locator app or fleet system uses">
+    <div class="err" id="e-vehicle"></div>
+    <br><button class="btn gold block" data-save="vehicle">Save and continue</button>
+  </details>
+
+  <details class="card step" id="s-personal" data-step="personal">
+    <summary><span class="n">3</span> Personal &amp; emergency contacts <span class="st" id="st-personal"></span></summary>
+    <label for="p-address">Home address <span class="muted">(optional)</span></label><input id="p-address" autocomplete="street-address">
+    <h3>Emergency contact 1 <span class="muted">(required)</span></h3>
+    <div class="row"><div><label for="c1-name">Name</label><input id="c1-name"></div><div><label for="c1-phone">Mobile</label><input id="c1-phone" inputmode="tel"></div></div>
+    <label for="c1-rel">Relationship</label><input id="c1-rel" placeholder="e.g. mother">
+    <h3>Emergency contact 2 <span class="muted">(optional)</span></h3>
+    <div class="row"><div><label for="c2-name">Name</label><input id="c2-name"></div><div><label for="c2-phone">Mobile</label><input id="c2-phone" inputmode="tel"></div></div>
+    <label for="c2-rel">Relationship</label><input id="c2-rel">
+    <div class="note">These people get an SMS and an automated call if you do not respond to an alert. In this prototype the messages are simulated.</div>
+    <div class="err" id="e-personal"></div>
+    <br><button class="btn gold block" data-save="personal">Save and continue</button>
+  </details>
+
+  <details class="card step" id="s-medical" data-step="medical">
+    <summary><span class="n">4</span> Medical details <span class="chip gold">optional</span> <span class="st" id="st-medical"></span></summary>
+    <div class="row"><div><label for="m-blood">Blood group</label><select id="m-blood"><option value="">Not sure</option>
+      <option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
+      <div><label for="m-donor">Organ donor</label><select id="m-donor"><option value="">Prefer not to say</option><option value="yes">Yes</option><option value="no">No</option></select></div></div>
+    <label for="m-allergies">Allergies</label><input id="m-allergies" placeholder="e.g. penicillin">
+    <label for="m-conditions">Medical conditions</label><input id="m-conditions" placeholder="e.g. diabetes, asthma">
+    <label for="m-meds">Regular medicines</label><input id="m-meds">
+    <label class="switch" style="margin-top:12px"><input type="checkbox" id="m-consent"><span class="t"><b>I allow this to be shown to the ambulance crew and hospital during an emergency alert</b><span>It is shown only for an alert raised for you, never otherwise.</span></span></label>
+    <div class="err" id="e-medical"></div>
+    <div class="row" style="margin-top:14px"><button class="btn gold" data-save="medical">Save</button><button class="btn" data-skip="medical">Skip for now</button></div>
+  </details>
+
+  <details class="card step" id="s-insurance" data-step="insurance">
+    <summary><span class="n">5</span> Insurance <span class="chip gold">optional</span> <span class="st" id="st-insurance"></span></summary>
+    <div class="seg" id="insSeg" style="grid-template-columns:repeat(3,1fr)">
+      <button type="button" data-ins="have">I have it</button><button type="button" data-ins="interested">See plans</button><button type="button" data-ins="skipped">Skip</button>
+    </div>
+    <div id="insHave" style="display:none">
+      <label for="i-provider">Insurer</label><input id="i-provider"><div class="row"><div><label for="i-policy">Policy number</label><input id="i-policy"></div><div><label for="i-expiry">Valid until</label><input id="i-expiry" type="date"></div></div>
+    </div>
+    <div id="insPlans" style="display:none"><div id="planList"></div>
+      <div class="banner warn">{{ icon('alert') }}<div><b>Demo only.</b> These are invented sample plans. Choosing one records your interest; <b>no payment is taken and no policy is issued</b>. A real deployment would hand you to a licensed insurer or broker.</div></div></div>
+    <div class="err" id="e-insurance"></div>
+    <br><button class="btn gold block" data-save="insurance">Save</button>
+  </details>
+
+  <div class="card" id="doneCard" style="display:none">
+    <h2>{{ icon('check') }} Profile complete</h2>
+    <a class="btn gold block" href="{{ url_for('rider') }}">{{ icon('phone') }} Open the rider app</a>
+  </div>
+
+  <details class="card" id="s-tracker">
+    <summary>{{ icon('gauge') }} Handlebar tracker &amp; engine cut-off <span class="chip">hardware</span></summary>
+    <p class="muted small">The optional GoldenHour tracker (GPS + button + small display + relay, see <code>hardware/README.md</code>) lets the app find your bike, cancel an alert with a button even if the phone is broken, and (if you switch it on) cut the engine <b>only after the bike has stopped</b>.</p>
+    <div id="trkInfo" class="small"></div>
+    <button class="btn block" id="btnTracker">Register / reset tracker</button>
+    <div id="trkKey" class="note"></div>
+    <label class="switch" style="margin-top:12px"><input type="checkbox" id="cutToggle"><span class="t"><b>Allow the engine cut-off</b><span>Off by default. Never cuts a moving bike; hold the button 3 s to restore. Needs the relay fitted by a mechanic.</span></span></label>
+    <div class="err" id="e-tracker"></div>
+  </details>
+
+  <details class="card" id="s-data">
+    <summary>{{ icon('layers') }} My data</summary>
+    <a class="btn block" href="/api/me/export">Download my data (JSON)</a>
+    <label for="del-pw">Delete my account</label><input id="del-pw" type="password" placeholder="password" autocomplete="current-password">
+    <button class="btn danger block" id="btnDelete" style="margin-top:8px">Delete account and vehicle data</button>
+    <div class="note">Emergency incidents already sent to the control room are kept in its records.</div>
+    <div class="err" id="e-data"></div>
+  </details>
+</div>
+<script src="{{ url_for('static', filename='onboarding.js') }}"></script>
+{% endblock %}

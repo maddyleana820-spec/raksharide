@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Rider login - GoldenHour{% endblock %}
+{% block body %}
+<div class="wrap" style="padding-top:36px">
+  <form class="card" method="post" autocomplete="on">
+    <h2>{{ icon('phone') }} Rider login</h2>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    {% if error %}<p style="color:var(--red);margin:10px 0 0">{{ error }}</p>{% endif %}
+    <br><button class="btn gold block" type="submit">Log in</button>
+    <p class="note">New here? <a href="{{ url_for('account_signup') }}">Create an account</a> &middot; <a href="{{ url_for('rider', guest=1) }}">Try the demo without an account</a></p>
+    <p class="note">Control-room staff: <a href="{{ url_for('login') }}">dispatcher login</a>.</p>
+  </form>
+</div>
+{% endblock %}

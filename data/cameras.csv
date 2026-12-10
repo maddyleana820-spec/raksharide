@@ -1,0 +1,5 @@
+id,name,lat,lon,heading,kind,source
+1,Sample CCTV - Coonoor Ghat Hairpin 7,11.3249,76.8851,200,cctv,SAMPLE (invented position)
+2,Sample CCTV - Kallar Bridge,11.3520,76.8700,180,cctv,SAMPLE (invented position)
+3,Sample ATMS Camera - Mettupalayam Junction,11.2995,76.9390,90,atms,SAMPLE (invented position)
+4,Sample Toll Plaza Camera - Burliyar,11.3380,76.8610,270,toll,SAMPLE (invented position)

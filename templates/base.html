@@ -1,9 +1,9 @@
-<!doctype html>
+{% from "_icons.html" import icon %}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#080d1a">
 <title>{% block title %}GoldenHour{% endblock %}</title>
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
@@ -12,9 +12,10 @@
 </head>
 <body>
 <div class="nav">
-  <a class="brand" href="{{ url_for('home') }}">Golden<b>Hour</b></a>
-  <a class="l" href="{{ url_for('rider') }}">Rider app</a>
-  <a class="l" href="{{ url_for('dispatch') }}">Control room</a>
+  <a class="brand" href="{{ url_for('home') }}"><span class="logo">{{ icon('zap') }}</span><span>Golden<b>Hour</b></span></a>
+  <a class="l{% if request.endpoint == 'rider' %} on{% endif %}" href="{{ url_for('rider') }}">{{ icon('phone') }}<span>Rider</span></a>
+  <a class="l{% if request.endpoint == 'dispatch' %} on{% endif %}" href="{{ url_for('dispatch') }}">{{ icon('siren') }}<span>Control room</span></a>
+  {% if rider_logged_in() %}<a class="l{% if request.endpoint == 'onboarding' %} on{% endif %}" href="{{ url_for('onboarding') }}">{{ icon('shield') }}<span>Account</span></a>{% endif %}
   <span class="sp"></span>
   {% block navr %}{% endblock %}
 </div>

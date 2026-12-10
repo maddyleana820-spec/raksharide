@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Live status - GoldenHour{% endblock %}
+{% block body %}
+<div class="wrap" id="trk" data-id="{{ client_id }}">
+  <div class="card hero-card">
+    <div class="ring" id="trRing">{{ icon('siren') }}</div>
+    <h1 id="trTitle">Checking status&hellip;</h1>
+    <p id="trSub">This page updates by itself.</p>
+  </div>
+  <div class="card">
+    <h2>{{ icon('ambulance') }} Help on the way</h2>
+    <dl class="kv"><dt>Status</dt><dd id="trStat">-</dd>
+    <dt>Ambulance</dt><dd id="trAmb">not yet assigned</dd>
+    <dt>ETA to scene</dt><dd id="trEta">-</dd>
+    <dt>Hospital</dt><dd id="trHosp">not yet chosen</dd></dl>
+    <div class="note">Shown to the emergency contact only; the link itself is the key, so do not post it publicly. It shows no name, phone number or medical details. If you cannot reach them, call <b>112</b>.</div>
+    <br><a class="btn danger block" href="tel:112">{{ icon('phone') }} Call 112</a>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='track.js') }}"></script>
+{% endblock %}
