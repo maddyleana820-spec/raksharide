@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Rider login - GoldenHour{% endblock %}
+{% from "_ui.html" import authhead %}
+{% block title %}Rider login - {{ app_name }}{% endblock %}
 {% block body %}
-<div class="wrap" style="padding-top:36px">
+<div class="wrap auth">
+  {{ authhead("Welcome back", "Log in to your rider account") }}
   <form class="card" method="post" autocomplete="on">
-    <h2>{{ icon('phone') }} Rider login</h2>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <label for="email">Email</label>
     <input id="email" name="email" type="email" autocomplete="username" required autofocus>

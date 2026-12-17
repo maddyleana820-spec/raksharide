@@ -1,4 +1,4 @@
-"""GoldenHour camera worker: watches a video source and reports suspected crashes to the control room.
+"""RakshaRide camera worker: watches a video source and reports suspected crashes to the control room.
 
     python integrations/camera_worker.py --source rtsp://user:pass@10.0.0.5/stream1 --camera-id 1 \
         --server http://localhost:5000 --key camera-demo-key

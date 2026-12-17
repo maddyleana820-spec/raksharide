@@ -1,21 +1,22 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Create account - GoldenHour{% endblock %}
+{% from "_ui.html" import authhead %}
+{% block title %}Create account - {{ app_name }}{% endblock %}
 {% block body %}
-<div class="wrap" style="padding-top:36px">
+<div class="wrap auth">
+  {{ authhead("Create your rider account", "Next you add a licence and medical details, so responders know who you are.") }}
   <form class="card" method="post" autocomplete="on">
-    <h2>{{ icon('shield') }} Create your rider account</h2>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <label for="email">Email</label>
     <input id="email" name="email" type="email" autocomplete="email" required autofocus>
     <label for="password">Password <span class="muted">(8 characters or more)</span></label>
     <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
     <label class="switch" style="margin-top:14px"><input type="checkbox" name="consent" value="1" required>
-      <span class="t"><b>I agree</b><span>GoldenHour may store the details I enter next (name, vehicle, contacts and, if I choose, medical information) and share them with the ambulance control room and my emergency contacts <b>only when an emergency alert is raised</b>. I can export or delete my data any time.</span></span></label>
+      <span class="t"><b>I agree</b><span>{{ app_name }} may store the details I enter next (name, vehicle, contacts and, if I choose, medical information) and share them with the ambulance control room and my emergency contacts <b>only when an emergency alert is raised</b>. I can export or delete my data any time.</span></span></label>
     {% if error %}<p style="color:var(--red);margin:10px 0 0">{{ error }}</p>{% endif %}
     <br><button class="btn gold block" type="submit">Create account</button>
     <p class="note">Already have an account? <a href="{{ url_for('account_login') }}">Log in</a> &middot; <a href="{{ url_for('rider', guest=1) }}">Try the demo without an account</a></p>
-    <p class="note">Riders must be 18 or older. This is a hackathon prototype: do not rely on it as your only way to call for help (dial 112 / 108).</p>
+    <p class="note">Riders must be 18 or older. This is a hackathon prototype: do not rely on it as your only way to call for help (dial 112 / 108). <a href="{{ url_for('legal') }}">Privacy, data and legal notes</a>.</p>
   </form>
 </div>
 {% endblock %}

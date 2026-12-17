@@ -1,3 +1,3 @@
-{"name":"GoldenHour","short_name":"GoldenHour","start_url":"/rider","scope":"/","display":"standalone",
- "background_color":"#0b1220","theme_color":"#0b1220",
+{"name":"RakshaRide","short_name":"RakshaRide","start_url":"/rider","scope":"/","display":"standalone",
+ "background_color":"#06101a","theme_color":"#06101a",
  "icons":[{"src":"/static/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}

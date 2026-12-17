@@ -1,4 +1,4 @@
-/* GoldenHour learned crash classifier - JS port of ml/hybrid.py (EXPERIMENTAL, opt-in).
+/* RakshaRide learned crash classifier - JS port of ml/hybrid.py (EXPERIMENTAL, opt-in).
  * Same API as GHDetector.CrashDetector: push / addSpeed / addAccel.
  * The model (static/ml_model.json) was trained on SYNTHETIC data only - see ml/RESULTS.md.
  * ml/parity_check.js verifies this port gives the same probabilities as the Python reference. */

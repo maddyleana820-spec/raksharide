@@ -109,8 +109,8 @@ def test_phone_screen_broken_scenario_tracker_alone_cancels_and_alone_escalates(
     assert len(login_dispatcher(app).get("/api/incidents").json["incidents"]) == 1
 
 
-def test_ignition_cut_is_opt_in(app):
-    c, info = make_rider(app, tracker=True, cut=False)
+def test_ignition_cut_can_be_switched_off(app):
+    c, info = make_rider(app, tracker=True, cut=False)                              # registering turns it on; the rider turned it off
     c.post("/api/safety/trigger", json={"trigger": "phone_drop", "lat": 11.0, "lon": 77.0})
     assert sync(app, info).json["commands"] == []
     assert c.get("/api/me/vehicle/status").json["vehicle"]["ignition"] == "ok"
@@ -172,3 +172,39 @@ def test_tracker_cannot_act_on_another_riders_vehicle(app):
     a.post("/api/safety/trigger", json={"trigger": "phone_drop", "lat": 11.0, "lon": 77.0})
     assert button(app, ib, 4000).json["cancelled"] is False                          # B's tracker cannot cancel A's timer
     assert a.get("/api/safety/active").json["session"]["status"] == "counting"
+
+
+def test_tracker_fall_event_starts_the_timer_cuts_engine_and_never_auto_resolves(app):
+    """The tracker's own tilt rule (hit, then lying on its side for 2 s, stopped) works with no phone involved."""
+    c, info = make_rider(app, tracker=True, cut=True)
+    r = sync(app, info, event={"type": "fall", "peak_g": 5.3}).json
+    assert r["session"]["status"] == "counting" and r["session"]["trigger"] == "device_fall"
+    assert c.get("/api/me/vehicle/status").json["vehicle"]["ignition"] == "cut_requested"
+    assert any(x["cmd"] == "ignition_cut" for x in r["commands"])
+    assert "device_fall" in __import__("riderkit").NO_AUTO_RESOLVE                     # a detected fall is never auto-dismissed
+    expire(app)
+    assert sync(app, info).json["session"]["status"] == "escalated"
+    inc = login_dispatcher(app).get("/api/incidents").json["incidents"]
+    assert len(inc) == 1 and inc[0]["source"] == "safety"
+    assert inc[0]["safety"]["trigger"] == "device_fall"
+
+
+def test_tracker_fall_can_be_cancelled_by_the_3s_hold(app):
+    c, info = make_rider(app, tracker=True)
+    sync(app, info, event={"type": "fall", "peak_g": 4.4})
+    assert button(app, info, 3200).json["cancelled"] is True
+
+
+def test_refused_restore_is_logged_as_restore_not_cut(app):
+    """Proximity lock (phone must be near the bike to restart it): the tracker may refuse ignition_restore with a reason."""
+    c, info = make_rider(app, tracker=True, cut=True)
+    s = c.post("/api/safety/trigger", json={"trigger": "phone_drop", "lat": 11.0, "lon": 77.0}).json
+    cmd = sync(app, info).json["commands"][0]
+    h = {"X-Device-Key": info["key"]}
+    app.test_client().post("/api/device/ack", json={"tracker_id": info["tracker_id"], "command_id": cmd["id"], "ok": True}, headers=h)
+    c.post(f"/api/safety/{s['id']}/cancel", json={"held_ms": 3000})
+    restore = [x for x in sync(app, info).json["commands"] if x["cmd"] == "ignition_restore"][0]
+    app.test_client().post("/api/device/ack", json={"tracker_id": info["tracker_id"], "command_id": restore["id"], "ok": False, "detail": "phone too far"}, headers=h)
+    assert c.get("/api/me/vehicle/status").json["vehicle"]["ignition"] == "restore_requested"       # still pending, nothing pretended
+    evs = [e["event"] for e in db_of(app).execute("SELECT * FROM safety_log WHERE session_id=?", (s["id"],))]
+    assert "restore_refused" in evs and evs.count("cut_refused") == 0

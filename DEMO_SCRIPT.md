@@ -6,7 +6,7 @@ Before recording: `python app.py`, open `/dispatch` (PIN 1234) on the laptop, `/
 
 | Time | Show | Say (suggested) |
 |---|---|---|
-| 0:00–0:15 | Title / theme slide, then the stat | "In 2024 crash severity hit 36.3 deaths per 100 accidents. On rural roads, minutes pass before anyone finds a crash. GoldenHour is Theme 3: Emergency Care." |
+| 0:00–0:15 | Title / theme slide, then the stat | "In 2024 crash severity hit 36.3 deaths per 100 accidents. On rural roads, minutes pass before anyone finds a crash. RakshaRide is Theme 3: Emergency Care." |
 | 0:15–0:35 | Simulator: **Speed bump**, then **Phone dropped** (spike on graph, *no alert*) | "A big spike alone is not a crash. Bumps and dropped phones are ignored: a crash needs impact, a moving vehicle, and speed collapsing to near zero." |
 | 0:35–0:55 | **Crash at 58 km/h** → red countdown | "This is simulated sensor data through the same detector code as the real sensors. The rider has 20 seconds to cancel, so false alarms don't reach the control room." |
 | 0:55–1:15 | Let it expire → control-room alert pops up, **KPI + map + ranked hospitals/ambulances** | "The control room sees who, where, blood group, and the nearest available ambulance and best-suited hospital. The dispatcher decides." |
@@ -23,7 +23,7 @@ labelled **BYSTANDER · UNVERIFIED**; or show the **Crash hotspots** and **Expor
 
 ## Optional segment: signed-in rider, safety timer, "phone broken" (replaces the 0:35–0:55 rows if you have the time)
 
-1. `/account/signup` (say: medical and insurance can be skipped) → `/rider`. The chip shows the rider and bike.
-2. Press **Phone dropped** (simulation): the red 90-second timer appears (the simulator uses a 20 s demo clock and says SIMULATION). **Hold the button 1 second and let go** → still counting. **Hold 3 seconds** → cancelled.
+1. `/account/signup` → licence (say: format check only, not verified with the transport department) → medical (mandatory) → `/rider`. Press **Use the virtual bike** (say: software stand-in, no relay was built). The chip shows the rider and bike.
+2. Press **Phone dropped** (simulation); the card flips to **ENGINE CUT OFF** after the bike has been Stopped a few seconds (try *Moving 40 km/h* first: it refuses). Then: the red 90-second timer appears (the simulator uses a 20 s demo clock and says SIMULATION). **Hold the button 1 second and let go** → still counting. **Hold 3 seconds** → cancelled.
 3. Press **Phone dropped** again and **close the tab**. Say: "the clock is on the server, so a broken screen changes nothing." Wait for the clock → control room shows **SAFETY TIMER**, contacts, timeline, and says the calls are *simulated*.
 4. If you have a second terminal: `python -m integrations.device_simulator --base http://127.0.0.1:5000 --id <tracker id> --key <key> --demo` to show the handlebar OLED text (say clearly: this is the software stand-in, **no hardware was built**).

@@ -1,4 +1,4 @@
-/* GoldenHour crash detector - JS port of detector.py (keep the two in sync;
+/* RakshaRide crash detector - JS port of detector.py (keep the two in sync;
  * eval/parity_check.js verifies they agree on the same traces).
  * Works in the browser (window.GHDetector) and in Node (module.exports). */
 (function (root) {

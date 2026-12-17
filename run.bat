@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title GoldenHour
+title RakshaRide
 where python >nul 2>nul
 if errorlevel 1 (
   echo Python was not found. Install it from https://www.python.org/downloads/ and tick "Add python.exe to PATH".
@@ -23,7 +23,7 @@ if errorlevel 1 (
 if "%GH_PIN%"=="" set GH_PIN=1234
 echo.
 echo ==============================================
-echo  GoldenHour is starting
+echo  RakshaRide is starting
 echo  Rider app    : http://127.0.0.1:5000/rider
 echo  Control room : http://127.0.0.1:5000/dispatch   (PIN %GH_PIN%)
 echo  Press Ctrl+C in this window to stop.

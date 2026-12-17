@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Legal &amp; compliance · {{ app_name }}{% endblock %}
+{% block body %}
+<div class="wrap">
+  <h1 style="margin:10px 0 4px">Legal &amp; compliance</h1>
+  <p class="muted">What {{ app_name }} does with data, what it never does with emergency numbers, and which rules apply before this could become a real product.
+    <b>This is a student prototype and this page is not legal advice.</b> Items marked <i>from our research notes</i> were written down while researching and
+    have <b>not</b> been checked with a lawyer or the regulator: confirm each one before relying on it.</p>
+
+  <div class="card"><h2>{{ icon('shield') }} Your data (DPDP Act 2023, India)</h2>
+    <ul class="plain">
+      <li><b>Consent first.</b> Sign-up needs a tick on the consent box; medical details need a separate consent tick and are shown to the control room <i>only</i> when an alert for you is open.</li>
+      <li><b>Collected:</b> email, password hash (never the password), name, contacts, vehicle, licence number and validity (to confirm 18+), optional medical and insurance details, GPS positions of your bike and phone while a trip, timer or dead-zone watch is on.</li>
+      <li><b>Download it:</b> <code>/api/me/export</code> (Account page → <i>Download my data</i>), including your dead-zone watches.</li>
+      <li><b>Delete it:</b> Account page → <i>Delete my account</i> removes your profile, vehicle, tracker, positions, timers and dead-zone watches. Incident records already sent to the control room are kept for the control room's own records and that is stated when you delete.</li>
+      <li><b>Not built yet (be honest):</b> encryption of the database at rest, automatic retention limits, a data-protection officer / grievance contact, a parental-consent flow for under-18s (we do not allow under-18 riders at all: the licence step blocks them), and breach notification procedures.</li>
+      <li><b>Licence check is a sanity check only.</b> We check the number's format and your date of birth; we do <b>not</b> verify it with any government database, and a licence does not prove who is holding the phone.</li>
+    </ul></div>
+
+  <div class="card"><h2>{{ icon('siren') }} Emergency numbers: 112, 108, 100</h2>
+    <ul class="plain">
+      <li><b>Nothing here ever calls or texts a real emergency number.</b> Ambulances, hospitals, cameras and the "control room" are invented sample data; SMS and calls go to a <b>simulated outbox</b>.</li>
+      <li>Do not live-test any alerting system against 112/108/100: false calls waste real ambulances and can be an offence. Test with your own phone numbers only.</li>
+      <li>A real deployment needs an agreement with the state emergency-response service (and its dispatch software) for the alert to be accepted.</li>
+    </ul></div>
+
+  <div class="card"><h2>{{ icon('zap') }} Engine cut-off</h2>
+    <ul class="plain">
+      <li>Cuts only when the bike's own GPS <b>proves</b> it has stopped (never while moving, never with no fix), and the relay is wired <b>normally closed</b> so a dead or crashed tracker leaves the engine able to run.</li>
+      <li>Modifying a vehicle's ignition wiring can affect warranty and insurance, and a wrongly installed kill line is a fire and safety risk. Have it fitted by a qualified mechanic; this prototype has never been tested on a real vehicle.</li>
+      <li>The optional phone-must-be-near restart lock is <b>off by default</b>: a dead or broken phone would otherwise keep the engine off.</li>
+    </ul></div>
+
+  <div class="card"><h2>{{ icon('phone') }} Radio, satellite and GPS rules <span class="muted">(from our research notes, not verified)</span></h2>
+    <ul class="plain">
+      <li><b>Fine for a prototype:</b> GPS/GNSS <i>receive-only</i>, Bluetooth, Wi-Fi, and a 4G modem with your own SIM. Licence-free LoRa in India is limited to <b>865–867 MHz</b> at low power; other LoRa bands are not allowed.</li>
+      <li><b>Satellite devices:</b> our notes say consumer satellite messengers (Iridium / inReach style) are not authorised for use in India under DoT rules, so we do not use or recommend them. Satellite-to-phone and NB-IoT satellite services are a roadmap idea only.</li>
+      <li><b>406 MHz personal locator beacons and ISRO's DAT-SG distress service</b> are roadmap only: they need approvals and an agreement we do not have.</li>
+      <li><b>Selling it as a product</b> would need device approvals (WPC wireless equipment, TEC, and for vehicle trackers the AIS-140 standard) plus insurance-friendly installation. None of that is done.</li>
+    </ul></div>
+
+  <div class="card"><h2>{{ icon('gauge') }} Honest limits</h2>
+    <ul class="plain">
+      <li>Detector accuracy numbers come from <b>simulated</b> data. The firmware has never run on real hardware. Nothing here is a certified safety device.</li>
+      <li>In a dead zone nothing can reach anyone; the <b>dead-zone watch</b> only notices <i>silence</i> afterwards and sends a welfare-check, which is later than a live crash alert.</li>
+    </ul>
+    <p class="muted">Details and sources: <code>README.md</code> and <code>docs/ROADMAP_CONNECTIVITY.md</code> in the project.</p></div>
+</div>
+{% endblock %}

@@ -1,8 +1,10 @@
-// gh_logic.h - the decision logic of the GoldenHour handlebar tracker, with NO Arduino dependencies,
+// gh_logic.h - the decision logic of the RakshaRide handlebar tracker, with NO Arduino dependencies,
 // so it can be unit-tested on a PC. It mirrors hwlogic.py line for line; tests/test_hw_logic.py checks that both
 // give the same answers on generated test vectors.
 #pragma once
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 namespace gh {
 
@@ -92,6 +94,168 @@ struct ButtonFSM {
     return ev;
   }
   unsigned long held_ms(unsigned long t_ms) const { return state ? t_ms - down_at : 0; }
+};
+
+
+// ------------------------------------------------------------------ tilt / fall detection (mirrors hwlogic.py)
+const float FALL_TILT_DEG = 65.0f, FALL_REARM_DEG = 40.0f, FALL_IMPACT_G = 4.0f, MOVING_KMH = 5.0f, MOVING_MAX_AGE_S = 3.0f;
+const unsigned long FALL_HOLD_MS = 2000, FALL_IMPACT_WINDOW_MS = 10000;
+
+// Angle between the gravity vector measured while the bike stood upright (ref) and now (cur).
+static inline double tilt_deg(const double* ref, const double* cur) {
+  double na = sqrt(ref[0] * ref[0] + ref[1] * ref[1] + ref[2] * ref[2]);
+  double nb = sqrt(cur[0] * cur[0] + cur[1] * cur[1] + cur[2] * cur[2]);
+  if (na < 1e-6 || nb < 1e-6) return 0.0;
+  double c = (ref[0] * cur[0] + ref[1] * cur[1] + ref[2] * cur[2]) / (na * nb);
+  if (c > 1.0) c = 1.0;
+  if (c < -1.0) c = -1.0;
+  return deg(acos(c));
+}
+
+// False only if the newest valid GPS reading (<= MOVING_MAX_AGE_S old) says the bike is still going. No fix => true.
+static inline bool not_moving(const SpeedSample* s, int n) {
+  bool any = false; float newest = 1e9f, kmh = 0;
+  for (int i = 0; i < n; i++) {
+    if (!s[i].valid || s[i].age_s < 0.0f || s[i].age_s > MOVING_MAX_AGE_S) continue;
+    if (!any || s[i].age_s < newest || (s[i].age_s == newest && s[i].kmh < kmh)) { newest = s[i].age_s; kmh = s[i].kmh; any = true; }
+  }
+  return !any || kmh < MOVING_KMH;
+}
+
+// Hit >= 4 g in the last 10 s, then tilted >= 65 deg for 2 s, and not moving. Fires ONCE; re-arms below 40 deg.
+struct FallDetector {
+  bool have_impact = false, have_tilt = false, fired = false;
+  unsigned long impact_at = 0, tilt_since = 0;
+  bool update(unsigned long t_ms, float g, float tilt, bool stopped) {      // true = fall
+    if (g >= FALL_IMPACT_G) { impact_at = t_ms; have_impact = true; }
+    if (tilt < FALL_REARM_DEG) fired = false;
+    if (tilt >= FALL_TILT_DEG) { if (!have_tilt) { tilt_since = t_ms; have_tilt = true; } }
+    else have_tilt = false;
+    if (!fired && have_tilt && t_ms - tilt_since >= FALL_HOLD_MS && have_impact && t_ms - impact_at <= FALL_IMPACT_WINDOW_MS && stopped) {
+      fired = true;
+      return true;
+    }
+    return false;
+  }
+};
+
+// ------------------------------------------------------------------ SOS by SMS through a 4G modem (mirrors hwlogic.py)
+const int SMS_MAX_CHARS = 159;
+
+static inline void ascii_clean(const char* in, char* out, int n) {        // printable ASCII, no quote / backslash, at most n chars
+  int k = 0;
+  for (int i = 0; in[i] && k < n; i++) { unsigned char c = (unsigned char)in[i]; if (c >= 0x20 && c <= 0x7e && c != '"' && c != '\\') out[k++] = (char)c; }
+  out[k] = 0;
+}
+
+// out must hold >= 200 bytes. hh < 0 = time unknown.
+static inline void sos_text(const char* name, const char* reg, bool fix, double lat, double lon, int hh, int mm, float kmh, char* out) {
+  char nm[24], rg[16], where[80], when[16] = "";
+  ascii_clean(name, nm, 20); ascii_clean(reg, rg, 12);
+  if (fix) snprintf(where, sizeof where, "https://maps.google.com/?q=%.5f,%.5f", lat, lon);
+  else snprintf(where, sizeof where, "location unknown (no GPS fix)");
+  if (hh >= 0) snprintf(when, sizeof when, " Time %02d:%02d", hh, mm);
+  char full[260];
+  snprintf(full, sizeof full, "ACCIDENT ALERT! %s, bike %s. %s%s Speed %d km/h", nm, rg, where, when, (int)(kmh + 0.5f));
+  strncpy(out, full, SMS_MAX_CHARS); out[SMS_MAX_CHARS] = 0;
+  if (strlen(full) < (size_t)SMS_MAX_CHARS) strcpy(out, full);
+}
+
+// Non-blocking text-mode SMS sender for a SIMCom A7670C style modem: no delay() calls.
+//   const char* tx = m.poll(millis());   if (tx) modem.print(tx);        // write it to the modem
+//   m.on_line(millis(), line);           // for every line the modem sends; the '>' prompt counts as a line
+struct SmsModem {
+  enum State { IDLE = 0, WAIT_CMGF = 1, WAIT_PROMPT = 2, WAIT_SENT = 3 };
+  static const int CAP = 4;
+  unsigned long retry_ms = 60000, step_ms = 8000, send_ms = 60000;
+  int max_tries = 5;
+  char number[CAP][20], text[CAP][SMS_MAX_CHARS + 1]; int tries[CAP]; int n = 0;
+  State state = IDLE; unsigned long step_at = 0, next_at = 0; bool got_plus = false; int sent = 0, dropped = 0;
+  char out[200]; bool have_out = false;
+
+  bool queue(const char* num, const char* msg) {
+    if (n >= CAP) return false;
+    strncpy(number[n], num, 19); number[n][19] = 0; strncpy(text[n], msg, SMS_MAX_CHARS); text[n][SMS_MAX_CHARS] = 0; tries[n] = 0; n++;
+    return true;
+  }
+  int pending() const { return n; }
+  void set_out(const char* a, const char* b = "", const char* c = "") { snprintf(out, sizeof out, "%s%s%s", a, b, c); have_out = true; }
+  void pop() { for (int i = 1; i < n; i++) { memcpy(number[i - 1], number[i], sizeof number[0]); memcpy(text[i - 1], text[i], sizeof text[0]); tries[i - 1] = tries[i]; } n--; }
+  void fail(unsigned long t) {
+    State was = state;
+    tries[0]++;
+    if (tries[0] >= max_tries) { pop(); dropped++; }
+    state = IDLE; next_at = t + retry_ms;
+    if (was == WAIT_PROMPT || was == WAIT_SENT) set_out("\x1b");           // ESC: leave the modem's '>' prompt
+  }
+  const char* take() { if (!have_out) return nullptr; have_out = false; return out; }
+  const char* poll(unsigned long t) {
+    if (have_out) return take();
+    if (state == IDLE) {
+      if (n > 0 && t >= next_at) { state = WAIT_CMGF; step_at = t; set_out("AT+CMGF=1\r"); return take(); }
+    } else if (t - step_at >= (state == WAIT_SENT ? send_ms : step_ms)) {
+      fail(t);
+      if (have_out) return take();
+    }
+    return nullptr;
+  }
+  void on_line(unsigned long t, const char* raw) {
+    char line[96]; int a = 0, b = (int)strlen(raw);
+    while (a < b && (raw[a] == ' ' || raw[a] == '\r' || raw[a] == '\n' || raw[a] == '\t')) a++;
+    while (b > a && (raw[b - 1] == ' ' || raw[b - 1] == '\r' || raw[b - 1] == '\n' || raw[b - 1] == '\t')) b--;
+    int len = b - a; if (len > 95) len = 95;
+    memcpy(line, raw + a, len); line[len] = 0;
+    if (!len) return;
+    bool bad = !strcmp(line, "ERROR") || !strncmp(line, "+CMS ERROR", 10);
+    if (state == WAIT_CMGF) {
+      if (!strcmp(line, "OK")) { state = WAIT_PROMPT; step_at = t; set_out("AT+CMGS=\"", number[0], "\"\r"); }
+      else if (bad) fail(t);
+    } else if (state == WAIT_PROMPT) {
+      if (line[0] == '>') { state = WAIT_SENT; step_at = t; got_plus = false; set_out(text[0], "\x1a"); }
+      else if (bad) fail(t);
+    } else if (state == WAIT_SENT) {
+      if (!strncmp(line, "+CMGS:", 6)) got_plus = true;
+      else if (!strcmp(line, "OK") && got_plus) { pop(); sent++; state = IDLE; next_at = t; }
+      else if (bad) fail(t);
+    }
+  }
+};
+
+// The tracker's own countdown, started when ITS sensors see a crash. At the end: server reachable => it runs the authoritative
+// timer ("handoff"); not reachable => the tracker raises the alarm itself ("sms"). A 3 s hold cancels it.
+enum LocalResult { LOCAL_NONE = 0, LOCAL_HANDOFF = 1, LOCAL_SMS = 2 };
+struct LocalEmergency {
+  unsigned long countdown_ms = 90000, t0 = 0; bool active = false;
+  bool start(unsigned long t) { if (active) return false; active = true; t0 = t; return true; }
+  bool cancel() { bool was = active; active = false; return was; }
+  LocalResult update(unsigned long t, bool online) {
+    if (active && t - t0 >= countdown_ms) { active = false; return online ? LOCAL_HANDOFF : LOCAL_SMS; }
+    return LOCAL_NONE;
+  }
+  unsigned long left_ms(unsigned long t) const { return active && t - t0 < countdown_ms ? countdown_ms - (t - t0) : 0; }
+};
+
+// ------------------------------------------------------------------ is the phone next to the bike? (mirrors hwlogic.py)
+const float PROX_TX_POWER_DBM = -59.0f, PROX_PATH_LOSS_N = 2.0f, PROX_MAX_M = 2.0f;
+const int PROX_WINDOW = 10, PROX_MIN_SAMPLES = 6;
+const unsigned long PROX_MAX_AGE_MS = 5000;
+
+static inline double rssi_to_m(double rssi) { return pow(10.0, ((double)PROX_TX_POWER_DBM - rssi) / (10.0 * PROX_PATH_LOSS_N)); }
+
+struct ProximityGate {
+  unsigned long ts[PROX_WINDOW]; float rssi[PROX_WINDOW]; int n = 0;
+  void add(unsigned long t, float r) {
+    if (n == PROX_WINDOW) { for (int i = 1; i < PROX_WINDOW; i++) { ts[i - 1] = ts[i]; rssi[i - 1] = rssi[i]; } n--; }
+    ts[n] = t; rssi[n] = r; n++;
+  }
+  // returns a negative number when unknown (fewer than PROX_MIN_SAMPLES fresh readings)
+  double distance_m(unsigned long t) const {
+    int c = 0; double sum = 0;
+    for (int i = 0; i < n; i++) if (t >= ts[i] && t - ts[i] <= PROX_MAX_AGE_MS) { c++; sum += rssi[i]; }
+    if (c < PROX_MIN_SAMPLES) return -1.0;
+    return rssi_to_m(sum / c);
+  }
+  bool near_phone(unsigned long t, double max_m = PROX_MAX_M) const { double d = distance_m(t); return d >= 0 && d <= max_m; }
 };
 
 }  // namespace gh

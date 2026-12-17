@@ -54,14 +54,16 @@ def test_rider_app_needs_login_then_onboarding(app):
     assert c.get("/api/me").json["next_step"] == "basic"
 
 
-def test_full_onboarding_with_optional_steps_skipped(app):
+def test_full_onboarding_only_insurance_is_optional(app):
     c, _ = make_rider(app, complete=False)
-    assert c.put("/api/me/basic", json={"name": "Asha K", "phone": "9876543210", "dob": "1999-04-02", "gender": "female"}).json["next_step"] == "vehicle"
+    assert c.put("/api/me/basic", json={"name": "Asha K", "phone": "9876543210", "dob": "1999-04-02", "gender": "female"}).json["next_step"] == "licence"
+    assert c.put("/api/me/licence", json={"type": "DL", "number": "TN37 20190001234", "valid_until": "2045-01-01", "confirm_18": True}).json["next_step"] == "vehicle"
     assert c.put("/api/me/vehicle", json={"reg_no": "TN37AB1234", "kind": "scooter"}).json["next_step"] == "personal"
     assert c.put("/api/me/personal", json={"c1_name": "Meena", "c1_phone": "9123456780"}).json["next_step"] == "medical"
     assert c.get("/rider").status_code == 302                                    # not complete yet
-    me = c.put("/api/me/medical", json={"skip": True}).json
-    assert me["medical_state"] == "skipped" and me["next_step"] == "insurance" and me["blood_group"] is None
+    me = c.put("/api/me/medical", json={"blood_group": "O+", "allergies": "None", "conditions": "None", "consent": True}).json
+    assert me["medical_state"] == "saved" and me["next_step"] == "insurance"
+    assert c.get("/rider").status_code == 302                                    # insurance step still to answer (skip counts as an answer)
     me = c.put("/api/me/insurance", json={"status": "skipped"}).json
     assert me["onboarding_complete"] and me["next_step"] == "done"
     page = c.get("/rider")
@@ -84,14 +86,29 @@ def test_validation_messages(app):
     assert c.put("/api/me/personal", json={"c1_name": "M", "c1_phone": "9123456780", "c2_phone": "123"}).status_code == 400
 
 
-def test_medical_needs_consent_and_is_editable_after_skip(app):
+def test_medical_is_mandatory_and_editable(app):
     c, _ = make_rider(app, complete=False)
-    assert "Tick the box" in c.put("/api/me/medical", json={"blood_group": "O+"}).json["error"]
-    assert c.put("/api/me/medical", json={"blood_group": "Z+", "consent": True}).status_code == 400
-    c.put("/api/me/medical", json={"skip": True})
-    me = c.put("/api/me/medical", json={"blood_group": "AB-", "allergies": "nuts", "consent": True}).json
+    ok = {"blood_group": "AB-", "allergies": "nuts", "conditions": "None", "consent": True}
+    assert "Medical details are required" in c.put("/api/me/medical", json={"skip": True}).json["error"]
+    assert "blood group" in c.put("/api/me/medical", json={**ok, "blood_group": ""}).json["error"]
+    assert c.put("/api/me/medical", json={**ok, "blood_group": "Z+"}).status_code == 400
+    assert "allergies" in c.put("/api/me/medical", json={**ok, "allergies": ""}).json["error"]
+    assert "conditions" in c.put("/api/me/medical", json={**ok, "conditions": "  "}).json["error"]
+    assert "Tick the box" in c.put("/api/me/medical", json={**ok, "consent": False}).json["error"]
+    assert c.get("/api/me").json["medical_state"] in ("", None)                  # nothing half-saved by the refusals
+    me = c.put("/api/me/medical", json=ok).json
     assert me["medical_state"] == "saved" and me["blood_group"] == "AB-" and me["medical_consent_at"]
-    assert c.put("/api/me/medical", json={"skip": True}).json["medical_state"] == "saved"        # a later skip never erases saved data
+    me = c.put("/api/me/medical", json={**ok, "blood_group": "unknown"}).json     # "I don't know" is an answer
+    assert me["blood_group"] is None and me["medical_state"] == "saved"
+    assert c.put("/api/me/medical", json={**ok, "consent": False}).status_code == 400   # consent cannot be withdrawn while using the app
+
+
+def test_riders_who_skipped_medical_in_the_old_version_are_sent_back(app):
+    from conftest import db_of
+    c, _ = make_rider(app)
+    con = db_of(app); con.execute("UPDATE riders SET medical_state='skipped', medical_consent_at=NULL"); con.commit(); con.close()
+    assert c.get("/api/me").json["next_step"] == "medical"
+    assert c.get("/rider").headers["Location"].endswith("/onboarding")
 
 
 def test_insurance_have_skip_or_see_plans_and_nothing_is_charged(app):
@@ -143,3 +160,13 @@ def test_logout(app):
     assert c.post("/account/logout").status_code == 302
     assert c.get("/api/me").status_code == 401
     assert re.search(r"Rider log in|Sign up", c.get("/").get_data(as_text=True))
+
+
+def test_legal_page_is_public_and_makes_no_overclaims(app):
+    client = app.test_client()
+    r = client.get("/legal")
+    assert r.status_code == 200
+    t = r.get_data(as_text=True)
+    assert "not legal advice" in t and "DPDP" in t and "simulated outbox" in t
+    assert "not built yet" in t.lower() and "encryption of the database at rest" in t      # must keep saying what is missing
+    assert "/legal" in client.get("/").get_data(as_text=True) and "/legal" in client.get("/account/signup").get_data(as_text=True)

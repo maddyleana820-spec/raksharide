@@ -1,27 +1,68 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block body %}
-<div class="hero">
-  <div class="badge">{{ icon('shield') }} Road Safety Hackathon 2027 &middot; Theme 3 &mdash; Emergency Care</div>
-  <h1>The first hour decides.<br><b>Cut the wait.</b></h1>
-  <p>GoldenHour spots a crash from the rider&rsquo;s phone and from roadside cameras, alerts a control room over data <i>or</i> SMS,
-     and helps the dispatcher pick the nearest ambulance and the best-equipped hospital.</p>
-</div>
-<div class="cta">
-  {% if rider_logged_in() %}<a class="btn gold block" href="{{ url_for('rider') }}">{{ icon('phone') }} Open the rider app</a>
-  {% else %}<a class="btn gold block" href="{{ url_for('account_signup') }}">{{ icon('shield') }} Sign up as a rider</a>
-  <a class="btn block" href="{{ url_for('account_login') }}">{{ icon('phone') }} Rider log in</a>{% endif %}
-  <a class="btn block" href="{{ url_for('dispatch') }}">{{ icon('siren') }} Open the control room</a>
-  <a class="btn block" href="{{ url_for('report') }}">{{ icon('alert') }} Saw a crash? Report it (no app needed)</a>
-</div>
+<section class="landing">
+  <div class="lp-copy">
+    <div class="badge">{{ icon('shield') }} Road Safety Hackathon 2027 &middot; Theme 3 &mdash; Emergency Care</div>
+    <h1>The first hour decides.<br><b>Cut the wait.</b></h1>
+    <p>{{ app_name }} spots a crash from the rider&rsquo;s phone and from roadside cameras, alerts a control room over data <i>or</i> SMS,
+       and helps the dispatcher pick the nearest ambulance and the best-equipped hospital.</p>
+    <div class="lp-cta">
+      {% if rider_logged_in() %}<a class="btn gold" href="{{ url_for('rider') }}">{{ icon('phone') }} Open the rider app</a>
+      {% else %}<a class="btn gold" href="{{ url_for('account_signup') }}">{{ icon('shieldpulse') }} Sign up as a rider</a>
+      <a class="btn" href="{{ url_for('account_login') }}">Log in</a>{% endif %}
+    </div>
+    <div class="lp-sub"><a href="{{ url_for('rider', guest=1) }}">Try the demo without an account {{ icon('arrow') }}</a></div>
+  </div>
+
+  <div class="lp-visual" aria-hidden="true">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="ring watch">{{ icon('shieldpulse') }}</div>
+      <b>Watching your ride</b>
+      <small>Detector on &middot; phone mounted</small>
+      <div class="mini"><span><b>46</b>km/h</span><span><b>1.0</b>g</span><span><b>ok</b>engine</span></div>
+      <div class="toast"><i></i>Hold 3 s to cancel an alert</div>
+    </div>
+    <div class="illus">Illustration, not live data</div>
+    <div class="float f1">{{ icon('siren') }}<span><b>Alert sent</b>Control room &middot; 2 s</span></div>
+    <div class="float f2">{{ icon('ambulance') }}<span><b>Ambulance A-2</b>ETA 9 min</span></div>
+  </div>
+</section>
+
+<section class="roles">
+  <a class="role" href="{{ url_for('rider') }}">
+    <span class="ico">{{ icon('phone') }}</span><b>I ride</b>
+    <span>Phone-based crash detection, a safety timer that calls for help if you cannot, and an optional engine cut-off.</span>
+    <em>Open the rider app {{ icon('arrow') }}</em></a>
+  <a class="role" href="{{ url_for('dispatch') }}">
+    <span class="ico v">{{ icon('siren') }}</span><b>I dispatch</b>
+    <span>One screen for incidents, cameras, ambulances and hospitals. The dispatcher always makes the call.</span>
+    <em>Open the control room {{ icon('arrow') }}</em></a>
+  <a class="role" href="{{ url_for('report') }}">
+    <span class="ico r">{{ icon('alert') }}</span><b>I saw a crash</b>
+    <span>No app, no login. Send the location of this phone to the control room in two taps.</span>
+    <em>Report a crash {{ icon('arrow') }}</em></a>
+</section>
+
+<section class="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><span class="n">1</span><b>Detect</b><span>Impact + speed + sudden stop + stillness, from the phone and from cameras.</span></li>
+    <li><span class="n">2</span><b>Confirm</b><span>The rider gets a countdown and a 3-second hold to say &ldquo;I&rsquo;m OK&rdquo;.</span></li>
+    <li><span class="n">3</span><b>Alert</b><span>Control room, emergency contacts and the 108 line (calls and SMS are simulated in this build).</span></li>
+    <li><span class="n">4</span><b>Dispatch</b><span>Nearest free ambulance, best-equipped hospital, pre-alerted.</span></li>
+  </ol>
+</section>
+
 <div class="feat">
-  <div class="card">{{ icon('activity') }}<b>Crash detection</b><span>Impact + speed + sudden stop + stillness. Bumps, drops and hard braking do not trigger it. Optional learned model.</span></div>
-  <div class="card">{{ icon('camera') }}<b>Camera link</b><span>CCTV / ATMS systems post events by webhook; a camera can confirm a rider alert or flag a crash nobody reported.</span></div>
-  <div class="card">{{ icon('wifi') }}<b>Works with no signal</b><span>The alert queues on the phone and can go out as a pre-filled SMS. The app opens offline.</span></div>
-  <div class="card">{{ icon('eye') }}<b>Bystander report</b><span>Anyone can send a crash location from a plain web page. It is queued as <i>unverified</i> until another signal agrees.</span></div>
-  <div class="card">{{ icon('bell') }}<b>Family live link &amp; hospital pre-alert</b><span>The emergency contact gets a status link; the receiving hospital is pre-alerted on dispatch. SMS is simulated in this build.</span></div>
-  <div class="card">{{ icon('ambulance') }}<b>Dispatch support</b><span>Nearest free ambulance, hospital ranked by capability and distance. The dispatcher decides.</span></div>
+  <div class="card">{{ icon('activity') }}<b>Crash detection</b><span>Bumps, drops and hard braking do not trigger it. Optional learned model.</span></div>
+  <div class="card">{{ icon('camera') }}<b>Camera link</b><span>CCTV / ATMS systems post events by webhook and can confirm a rider alert.</span></div>
+  <div class="card">{{ icon('wifi') }}<b>Works with no signal</b><span>The alert queues on the phone and can go out as a pre-filled SMS.</span></div>
+  <div class="card">{{ icon('eye') }}<b>Bystander report</b><span>Queued as <i>unverified</i> until another signal agrees.</span></div>
+  <div class="card">{{ icon('bell') }}<b>Family link &amp; hospital pre-alert</b><span>Contacts get a live status link. SMS is simulated in this build.</span></div>
+  <div class="card">{{ icon('ambulance') }}<b>Dispatch support</b><span>Nearest free ambulance, hospital ranked by capability and distance.</span></div>
 </div>
 <p class="footnote">Protects two-wheeler riders and other road users on rural highways. Sample data only: hospitals, ambulances and cameras are invented
-  placeholders, and every accuracy number comes from simulated data. See the README for the honest limits.</p>
+  placeholders, and every accuracy number comes from simulated data. See the README for the honest limits and the <a href="{{ url_for('legal') }}">legal &amp; compliance page</a>.</p>
 {% endblock %}

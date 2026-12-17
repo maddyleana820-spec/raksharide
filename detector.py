@@ -1,4 +1,4 @@
-"""GoldenHour crash detector - REFERENCE implementation.
+"""RakshaRide crash detector - REFERENCE implementation.
 
 static/detector.js is a line-for-line port that runs on the phone. The two are
 checked against each other by eval/export_parity.py + eval/parity_check.js.

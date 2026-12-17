@@ -1,4 +1,4 @@
-"""Software stand-in for the GoldenHour handlebar tracker.
+"""Software stand-in for the RakshaRide handlebar tracker.
 
 It runs the SAME decision logic as the firmware (hwlogic.py is the reference that hardware/firmware/.../gh_logic.h is tested
 against): button debounce, short press vs 3 s hold, and the stationary interlock before the relay is allowed to cut the ignition.
@@ -46,7 +46,7 @@ class Tracker:
         self.log.append((round(t, 2), msg))
 
     # ------------------------------------------------------------------ one tick = one pass of the firmware's loop()
-    def tick(self, t, lat, lon, kmh, fix=True, pressed=False, heading=None, impact_g=None):
+    def tick(self, t, lat, lon, kmh, fix=True, pressed=False, heading=None, impact_g=None, fall_g=None):
         self.fix, self.heading = ((lat, lon) if fix else (None, None)), heading
         self.samples = [x for x in self.samples if t - x[0] <= 6.0]
         if fix:
@@ -61,13 +61,16 @@ class Tracker:
             self._note(t, "3 s hold -> " + ("cancelled" if r.get("cancelled") else r.get("note") or ("ignition restore" if r.get("ignition_restore") else "nothing to cancel")))
             if r.get("cancelled") or r.get("ignition_restore"):
                 self.session = None
-        if impact_g is not None or t - self.last_sync >= SYNC_EVERY_S:
-            self._sync(t, lat, lon, kmh, fix, impact_g)
+        if impact_g is not None or fall_g is not None or t - self.last_sync >= SYNC_EVERY_S:
+            self._sync(t, lat, lon, kmh, fix, impact_g, fall_g)
 
-    def _sync(self, t, lat, lon, kmh, fix, impact_g):
+    def _sync(self, t, lat, lon, kmh, fix, impact_g, fall_g=None):
         self.last_sync = t
         body = {"lat": lat, "lon": lon, "speed_kmh": kmh, "fix": bool(fix), "ignition": self.relay, "battery": 90}
-        if impact_g is not None:
+        if fall_g is not None:                                           # hit, then lying on its side for 2 s while stopped
+            body["event"] = {"type": "fall", "peak_g": fall_g}
+            self._note(t, "own fall rule: %.1f g hit, then bike lying tilted" % fall_g)
+        elif impact_g is not None:
             body["event"] = {"type": "impact", "peak_g": impact_g}
             self._note(t, "own impact sensor: %.1f g" % impact_g)
         r = self._call("/api/device/sync", body)
@@ -109,7 +112,7 @@ class Tracker:
         if s and s["status"] == "escalated":
             return ["ALERT SENT", "Ambulance + contacts", "called. Hold 3 s if", "you are OK."]
         held = self.fsm.held_ms(int(t * 1000))
-        top = "GoldenHour  ENGINE %s" % ("CUT" if self.relay == "cut" else "ok")
+        top = "RakshaRide  ENGINE %s" % ("CUT" if self.relay == "cut" else "ok")
         gps = "GPS ok" if self.fix[0] is not None else "GPS: no fix"
         lines = [top, gps, "Press: find phone", "Hold 3 s: cancel"]
         if held:
@@ -153,7 +156,7 @@ def main(argv=None):
     if a.demo:
         demo(tr)
         return 0
-    print("Live mode: type  i=impact  s=short press  h=3 s hold  q=quit (position fixed at Coimbatore, stopped)")
+    print("Live mode: type  i=impact  f=fall (hit + lying tilted)  s=short press  h=3 s hold  q=quit (position fixed at Coimbatore, stopped)")
     t0, lat, lon = time.time(), 11.0168, 76.9558
     for line in sys.stdin:
         k = line.strip()[:1]
@@ -162,6 +165,8 @@ def main(argv=None):
             break
         if k == "i":
             tr.tick(now, lat, lon, 0.0, impact_g=6.5)
+        elif k == "f":
+            tr.tick(now, lat, lon, 0.0, fall_g=5.2)
         elif k in ("s", "h"):
             hold = 0.2 if k == "s" else 3.3
             t = now

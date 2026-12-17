@@ -1,10 +1,10 @@
-# GoldenHour — crash alert & ambulance dispatch for rural roads
+# RakshaRide — crash alert & ambulance dispatch for rural roads
 
 **Theme:** 3 — *Emergency Care that Saves Crash Victims*
 **Road users protected:** two-wheeler riders (and any vehicle occupant) on rural highways and ghat roads, where help is far away and mobile signal is weak.
 **Submission:** Road Safety Innovation Challenge & Hackathon 2027
 
-> Crash severity in India rose from 21.6 to 36.3 deaths per 100 accidents (2005 → 2024, figures from the hackathon brief). On a rural road nobody may see a crash for a long time. GoldenHour shortens the time between **impact** and **an ambulance being sent**.
+> Crash severity in India rose from 21.6 to 36.3 deaths per 100 accidents (2005 → 2024, figures from the hackathon brief). On a rural road nobody may see a crash for a long time. RakshaRide shortens the time between **impact** and **an ambulance being sent**.
 
 ## What it does
 
@@ -37,6 +37,8 @@ The simulator feeds *synthetic* sensor data through the **same detector code** a
 
 Environment variables: `GH_PIN`, `GH_SECRET`, `GH_DB`, `GH_SMS_NUMBER` (see top of `app.py`).
 
+**Name.** The product is called **RakshaRide** (the project folder, database file and `GH_*` variables keep the old working name *goldenhour* so nothing breaks). To rename it, set `GH_APP_NAME` (UI, page titles and SMS texts follow); the installable-app name in `static/manifest.json`, the OLED line in the firmware/simulator and the README titles are plain text to edit by hand.
+
 ### Test on a real phone
 Phone motion sensors only work on **HTTPS**. Easiest options:
 * a tunnel: `cloudflared tunnel --url http://localhost:5000` (or `ngrok http 5000`) and open the https link on the phone, or
@@ -62,7 +64,7 @@ The Python file is the reference; the JavaScript file is a port that runs on the
 
 Reproduce: `python eval/run_eval.py --n 300 --seed 7` (full table in `eval/RESULTS.md`).
 
-| Scenario (300 traces each) | Should alert? | GoldenHour | Impact-only baseline |
+| Scenario (300 traces each) | Should alert? | RakshaRide | Impact-only baseline |
 |---|---|---|---|
 | Crash 45–90 km/h | yes | 100 % | 100 % |
 | Crash 25–45 km/h | yes | 100 % | 100 % |
@@ -201,40 +203,60 @@ with a proper vehicle detector and keep the webhook. The API/fusion path is test
 
 ## Rider accounts, safety timer & handlebar tracker
 
-**Flow.** `/account/signup` → `/onboarding` (basic details → vehicle → personal + two emergency contacts → medical *(skippable)* → insurance *(have it / see sample plans / skip)*) → `/rider`. `/rider?guest=1` is the old no-account demo.
+**Flow.** `/account/signup` → `/onboarding` (basic details → **licence (DL or LL)** → vehicle → personal + two emergency contacts → **medical (mandatory)** → insurance *(have it / see sample plans / skip: the only optional step)*) → `/rider`. `/rider?guest=1` is the old no-account demo.
 
 **The timer.** A *crash*, a *phone drop* (free fall, then impact), *unusual motion* (sustained violent movement), or the tracker's *own impact sensor* starts a **90 s timer on the server** (`GH_SAFETY_S`). The phone shows a countdown and a big button; **holding it 3 s** cancels (a shorter press is rejected by the server, not just the page). The same hold on the **handlebar button** cancels too. If nobody holds for 90 s the server opens a control-room incident (source *safety timer*, medical note included only if the rider consented) and places **simulated** voice calls to 108 and both contacts and SMS to the second contact.
 Because the clock is on the server, **a broken phone screen, a closed app or a dead phone changes nothing**: the deadline passes and the alert goes out. A phone drop or "unusual" start is cancelled automatically if the bike keeps going at ≥ 15 km/h for ≥ 20 s (the phone fell off, the rider is fine); a crash or tracker impact is never auto-cancelled.
 If the phone has **no signal** when it detects the event it cannot start the server timer, so it falls back to the on-phone 20 s countdown with the queued alert + SMS option.
 
-**Ignition cut (opt-in per vehicle, off by default).** The server only *asks*. The tracker's relay cuts **only if its own GPS shows the bike is stopped** (≥ 3 fixes in 4 s, all < 5 km/h, newest ≤ 2.5 s old; no fix ⇒ never). The relay is wired normally-closed so a dead tracker never stops an engine. Holding the button restores it. Wiring a relay into an ignition is a job for a mechanic: see [`hardware/README.md`](hardware/README.md).
+**Ignition cut (on by default once a tracker or the virtual bike is registered; the rider can switch it off).** The server only *asks*. The tracker's relay cuts **only if its own GPS shows the bike is stopped** (≥ 3 fixes in 4 s, all < 5 km/h, newest ≤ 2.5 s old; no fix ⇒ never). The relay is wired normally-closed so a dead tracker never stops an engine. Holding the button restores it. Wiring a relay into an ignition is a job for a mechanic: see [`hardware/README.md`](hardware/README.md).
 
 **Find my phone.** The phone reports its position every ~8 s while monitoring. A *short press* on the handlebar button asks the server and shows **distance and direction** on a 0.96" OLED (arrow relative to the bike's heading if a compass is fitted, otherwise a compass direction). `integrations/device_simulator.py` prints the same screens.
 
 **Bike position.** From the tracker's GPS, or from an existing fleet / locator system: `POST /api/fleet/position` (header `X-Fleet-Key`, ≤ 100 positions) or the Traccar/OsmAnd-style `GET /api/fleet/osmand/<key>?id=…&lat=…&lon=…&speed=<knots>`.
+
+**Licence check (what it does and does not prove).** The rider chooses DL or LL, enters the number and expiry and ticks "I am 18 or older". The server checks: DL format (state code, RTO, year, 7 digits; older formats are rejected in this prototype), not expired, the year in the number is not before the rider's 16th birthday, one licence per account, and that the date of birth already makes them 18+. **It does not check with any transport authority**, so a made-up but well-formed number passes, and a licence never proves age on its own (a learner's licence can be issued before 18 for some vehicles). The number is stored for the account only, shown masked, left out of the data export and never sent to the control room. A real service would verify through an authorised government or DigiLocker service.
+
+**Medical details are mandatory.** Blood group (or "I don't know"), allergies and conditions (write None if none) and the consent tick must all be given; there is no skip, and consent cannot be withdrawn while the account is used (delete the account instead). Anyone who skipped it in the earlier version is sent back to fill it in. Making this a condition of the service is a product choice that should have a legal review before a real launch.
+
+**Engine cut-off without hardware: the virtual bike.** `Use the virtual bike` (onboarding or the rider page) registers a software stand-in for the tracker. You pick *Moving 40 km/h* or *Stopped*; it sends a reading each second and applies the same "proven stopped" rule as the real tracker (≥ 3 readings in 4 s, all < 5 km/h). With a phone drop running: *Moving* → the app shows `CUT REQUESTED - waiting for the bike to stop` and never cuts; *Stopped* for ~3 s → `ENGINE CUT OFF`; holding the cancel button 3 s → `ENGINE RUNNING`. This proves the **software chain**. It does not prove that a relay on a real bike cuts a real ignition: that part has not been built or tested. The cut-off is on by default for a registered tracker (the rider can switch it off); the honest cost is that a *false* start while stopped at a red light stalls the bike until the rider holds the button 3 s.
+
+**Dead-zone watch ("I'm entering a stretch with no signal").** On the rider page the rider enters the stretch length and usual speed (e.g. 40 km at 40 km/h) and the app shows the alert time: *expected time + buffer* (40 km / 40 km/h + 20 min = 1 h 20 min). Any sign of life (phone position, tracker sync, a safety-timer call) resets it. If nothing is heard for longer, the second contact gets a **nudge SMS**; after a further **10 min grace** a **welfare-check incident** ("OVERDUE RIDER: silent N min, last heard at HH:MM heading NE at 42 km/h", medical note only if consented) goes to the control room, never labelled a confirmed crash. If the rider is heard again afterwards the incident note says so and contacts are told. **What it cannot do:** it only notices *silence*, later than a live alert; it cannot tell a crash from a flat battery, and in a real dead zone nothing can leave the bike. Code: `riderkit.py` (`zone_*`), `static/zonewatch.js`, tests `tests/test_zone.py`. A demo mode shortens the clocks for simulated riders only.
+
+**Tracker: tilt/fall rule, offline SMS, phone-near lock (logic tested on a PC; wiring never run on hardware).**
+* *Fall rule* (`hwlogic.FallDetector` ↔ `gh_logic.h`): a hit ≥ 4 g, then the bike lies ≥ 65° off upright for 2 s while not moving → the tracker sends a `fall` event, which starts the same server timer (trigger `device_fall`, never auto-cancelled). The "upright" direction is measured at power-on. Thresholds are guesses, **not tuned on a real bike**; the 65° figure and the 4 g hit come from our own notes, and we have not read the IEEE motorbike paper they cite.
+* *Offline SOS by SMS* (`SmsModem`, `LocalEmergency`, `sos_text`): the tracker runs its own 90 s countdown on a fall/impact. If, at the end, the server was **not** told (no Wi-Fi/hotspot), it texts `GH_SMS_CONTACTS` through a 4G modem on its own SIM: one ASCII line with a map link, sent by a non-blocking AT-command state machine with retries (a duplicate SOS is the safe error). Holding the button 3 s cancels it, and it stands down if the server has taken over. An A7670C (4G) is assumed; the SIM800L is 2G-only. It needs mobile signal at the crash spot, so it is **not** a dead-zone solution.
+* *Phone-must-be-near restart* (`ProximityGate`, build flag `GH_PROXIMITY_LOCK=1`): the tracker refuses `ignition_restore` ("phone too far", logged as `restore_refused`) unless Bluetooth signal strength says the phone is within about 2 m. **Off by default**, because a dead phone would then keep the engine cut and Bluetooth distance is only good to a few metres. A web page cannot advertise over Bluetooth, so this needs a native app or an advertiser app such as nRF Connect.
+* The ESP32 sketch compiles against **fake** headers only (default build and with the lock on). The modem, BLE scan, IMU calibration and relay are untested.
+
+**Legal & compliance.** `/legal` (linked from the home page and sign-up) states what data is kept, how to export/delete it (including dead-zone history), that 112/108 are never contacted, cautions on engine cut-off, and which radio/satellite/product rules apply. Facts taken from our notes are marked *not verified*; it is not legal advice. Encryption at rest, retention limits and a grievance contact are listed as **not built**. Connectivity ideas (store-and-forward, LoRa, PLB, DAT-SG, satellite) and what we ruled out: [`docs/ROADMAP_CONNECTIVITY.md`](docs/ROADMAP_CONNECTIVITY.md).
 
 ### What was tested, and what was not
 
 | Piece | How | Result |
 |---|---|---|
 | Accounts, validation, onboarding, export/delete | `tests/test_riders.py` | pass |
+| Licence rules, masked storage, one-licence-per-account, old-database migration | `tests/test_licence.py` | pass |
+| Engine cut-off default; virtual bike (refuses while moving, cuts when stopped, restores on hold, stale readings never cut) | `tests/test_virtual_bike.py` | pass |
 | Timer: 3 s hold rule, escalation, auto-resolve, medical consent, contacts/outbox, other rider can't cancel | `tests/test_safety.py` | pass |
 | Tracker API: auth, relay commands, interlock refusal logged, hold/cancel, impact with no phone, find-phone | `tests/test_device.py`, `tests/test_tracker_sim.py` | pass |
 | Fleet / OsmAnd feed: key, batch limit, replay, units | `tests/test_fleet.py` | pass |
-| Button + interlock + distance/bearing: C++ header vs Python reference | `tests/test_hw_logic.py` (g++) | pass; also type-checks the `.ino` against **fake** headers |
-| Whole flow in a real browser (sign-up → onboarding → drop → 2.5 s hold fails, 3 s hold cancels → offline fallback → page closed → control room sees the alert) | `tests/e2e/safety_flow.js` via `tests/test_e2e_browser.py` | pass |
+| Button + interlock + distance/bearing + tilt + fall rule + SMS state machine + local countdown + phone-proximity average: C++ header vs Python reference | `tests/test_hw_logic.py` (g++) | pass; also type-checks the `.ino` (twice) against **fake** headers |
+| Dead-zone watch: limit formula, nudge → grace → welfare incident, any heartbeat resets, regained-after-alert, validation, export/delete | `tests/test_zone.py` | pass |
+| Tracker `fall` event starts the timer, never auto-resolves, cut + restore-refused logging | `tests/test_device.py`, `tests/test_tracker_sim.py` | pass |
+| Whole flow in a real browser (sign-up → licence → mandatory medical → virtual bike: moving = no cut, stopped = ENGINE CUT OFF, 3 s hold restores → drop → 2.5 s hold fails, 3 s hold cancels → offline fallback → page closed → control room sees the alert) | `tests/e2e/safety_flow.js` via `tests/test_e2e_browser.py` | pass |
 | Phone-drop / unusual-motion watcher on simulated sensor traces | `tests/test_watch.py` | see below |
 
 **Watcher numbers (synthetic only).** Free-fall drops of 0.25–0.7 s: 300/300 start the timer. Hand-built tumbling traces: 200/200. Falls shorter than 0.12 s: 0/100 (by design). **False starts on 1,500 simulated rides** (normal, rough road, bump, pothole, hard brake, pocket, bump series, kerb, rail crossing, tossed in a car): 0. *Read these carefully:* the drop and tumble traces were written by me from the same physics I used to pick the thresholds, and the simulated rides contain no free-fall by construction, so this shows the code does what I designed, **not** how often real phones fall on real roads. A phone in a loose mount going over a crest may well produce a false start; each one costs the rider a countdown (and, with the cut-off on, an engine stop at a standstill only). The watcher alone catches 0/450 of the simulated *crash* traces: those are single sharp impacts with no free fall, which is the crash detector's job.
 
 **Not tested or not true yet:**
 * `goldenhour_tracker.ino` has **never been built for or run on an ESP32**, nor the relay, OLED, GPS, IMU or compass. The 8 g impact threshold is a guess. Bring it up on a bench with the relay **not** on a vehicle.
-* The prototype tracker talks over Wi-Fi. If the phone is the thing that is broken, its hotspot is gone too: a real build needs its own SIM/modem.
+* The prototype tracker talks over Wi-Fi. If the phone is the thing that is broken, its hotspot is gone too: the sketch has an optional 4G-modem SMS path for that (`USE_MODEM`), but it has never been connected to a modem.
 * A web page cannot sense motion with the screen off or the app in the background; the tracker's sensor is the answer to that, and it is untested. A native app would also be needed to read sensors in the background.
 * The calls and SMS are **simulated** (written to the outbox, labelled so). Real calls would need a telephony provider and an arrangement with the emergency service. Do not rely on this prototype to summon help: dial 112 / 108.
 * The insurance "buy" step is a **demo**: three invented sample plans, records interest, takes no payment, issues no policy.
 * The OsmAnd endpoint was tested with requests in that format, not with a real Traccar Client app.
-* Medical data is stored in plain SQLite; a real service needs encryption at rest, access logging and a legal basis review (India's DPDP Act). Riders must be 18+; there is no identity verification or email confirmation. The sample privacy wording has not been reviewed by a lawyer.
+* Medical data is stored in plain SQLite; a real service needs encryption at rest, access logging and a legal basis review (India's DPDP Act; see `/legal`). Riders must be 18+; there is no identity verification or email confirmation. The sample privacy wording has not been reviewed by a lawyer.
 * The cached `/rider` page can show a previous user's name offline on a shared device.
 
 ## Plan for the real world
@@ -260,7 +282,7 @@ If the phone has **no signal** when it detects the event it cannot start the ser
 ## Tests
 
 ```bash
-pytest -q tests                              # 164 tests, ~85 s (API, SMS, learned detectors, camera, bystander/family features,
+pytest -q tests                              # 238 tests, ~2 min (API, SMS, learned detectors, camera, bystander/family features,
                                              #   accounts, safety timer, tracker API + simulator, fleet feed, firmware logic vs Python,
                                              #   watcher under node, and a real-browser flow; GH_SKIP_E2E=1 skips the browser test)
 sh hardware/test/check_sketch.sh             # type-checks the ESP32 sketch against fake headers (NOT a hardware test)
@@ -298,3 +320,10 @@ End-to-end flow (simulator → countdown → control room → dispatch → rider
 * [PyTorch](https://pytorch.org/) and [scikit-learn](https://scikit-learn.org/) — training the experimental learned detector (training only; not needed to run the app).
 * Statistics quoted from the Road Safety Hackathon 2027 brief (MoRTH 2024 data as cited there).
 * All detector logic, synthetic traces and sample data were written for this project. No external datasets or pre-trained models are used.
+
+## New in this version
+
+- **Contact check-in link** (`/ok/<token>`): each emergency contact gets a private one-tap link in the alert SMS (simulated) and answers "reached them", "on the way" or "cannot reach". The answer shows in the control room.
+- **Incident timeline + printable report** (`/incident/<id>/report`, `/api/incidents/<id>/timeline`, dispatcher only): every step of one incident with its time.
+- **Tamil / English switch** on the rider safety screen (`static/i18n.js`). The Tamil text has not been proof-read by a native speaker.
+- **90-second demo film**: `demo/RakshaRide_demo_90s.mp4`, recreated from the real app with `node demo/record_demo.js` (needs `playwright` and `ffmpeg`). The countdown is shortened to 15 s for the film; real alerts always get 90 s. Map tiles may be blank offline.

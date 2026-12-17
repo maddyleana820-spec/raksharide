@@ -110,3 +110,15 @@ def test_dead_phone_bike_impact_alone_leads_to_emergency_call_if_nobody_holds_th
     assert tr.session["status"] == "escalated"
     assert "ALERT SENT" in tr.oled(t + 3)[0]
     assert len(login_dispatcher(app).get("/api/incidents").json["incidents"]) == 1
+
+
+def test_fall_event_through_simulator_starts_timer_and_cuts_when_stopped(app):
+    """Hit + lying on its side, reported by the tracker alone (no phone): timer starts, engine cut once the bike is proven stopped."""
+    c, info = make_rider(app, tracker=True, cut=True)
+    tr = make_tracker(app, info)
+    t = run(tr, 0, 6, 0.0)
+    tr.tick(t, LAT, LON, 0.0, fall_g=5.2)
+    t = run(tr, t + 0.1, 8, 0.0)
+    assert tr.session and tr.session["trigger"] == "device_fall"
+    assert tr.relay == "cut"
+    assert any("fall rule" in m for _, m in tr.log)

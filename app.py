@@ -1,4 +1,4 @@
-"""GoldenHour - crash alert + ambulance dispatch for rural roads.
+"""RakshaRide (internal folder name: goldenhour) - crash alert + ambulance dispatch for rural roads.
 
 Run:   python app.py            (dev, http://127.0.0.1:5000)
 Prod:  gunicorn -w 1 --threads 4 app:app
@@ -6,6 +6,7 @@ Prod:  gunicorn -w 1 --threads 4 app:app
 Environment variables:
   GH_PIN         dispatcher PIN            (default 1234 - CHANGE IT when deploying)
   GH_SECRET      Flask session secret      (set it; otherwise random per start)
+  GH_APP_NAME    product name in UI + SMS  (default RakshaRide)
   GH_DB          SQLite file path          (default ./goldenhour.db)
   GH_SMS_NUMBER  control-room SMS number shown on the rider page
   GH_CAMERA_KEY  shared secret for camera systems posting to /api/camera/events
@@ -29,6 +30,7 @@ from flask import (Flask, abort, g, jsonify, redirect, render_template, request,
 
 import cameras as cam
 import ranking
+import extras
 import riderkit
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -79,10 +81,15 @@ def create_app(test_config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SAFETY_COUNTDOWN_S=int(os.environ.get("GH_SAFETY_S", riderkit.COUNTDOWN_S)),   # seconds the rider has to hold-cancel
         FLEET_KEY=os.environ.get("GH_FLEET_KEY", "fleet-demo-key"),                     # "" switches the fleet/locator feed off
+        APP_NAME=os.environ.get("GH_APP_NAME", "RakshaRide"),                          # product name shown in the UI and in SMS texts (change here, nowhere else)
         BASE_URL=os.environ.get("GH_BASE_URL", ""),                                    # public URL used in SMS links when no request is active
     )
     if test_config:
         app.config.update(test_config)
+
+    @app.context_processor
+    def _brand():
+        return {"app_name": app.config["APP_NAME"]}
 
     # ------------------------------------------------------------ database
     def get_db():
@@ -101,6 +108,8 @@ def create_app(test_config=None):
         db = sqlite3.connect(app.config["DATABASE"])
         db.executescript(SCHEMA)
         db.executescript(riderkit.SCHEMA)
+        db.executescript(extras.SCHEMA)
+        riderkit.migrate(db)
         cols = [r[1] for r in db.execute("PRAGMA table_info(incidents)")]
         for col, typ in (("detector", "TEXT"), ("ml_prob", "REAL")):   # migrate databases made before the ML option
             if col not in cols:
@@ -215,8 +224,10 @@ def create_app(test_config=None):
             d["hospital"] = dict(h) if h else None
         d["camera_evidence"], d["related_incidents"] = camera_context(db, d)
         d["safety"] = riderkit.safety_info(db, d["id"]) if d["source"] == "safety" else None
+        d["zone"] = riderkit.zone_info(db, d["id"]) if d["source"] == "overdue" else None
         d["snapshot_ids"] = [r["id"] for r in db.execute(
             "SELECT id FROM snapshots WHERE incident_id=? ORDER BY id", (d["id"],))]
+        d["checkins"] = extras.checkins_for(db, d["id"])
         d["notifications"] = [dict(r) for r in db.execute(
             "SELECT to_number, body, created_at, simulated FROM outbox WHERE incident_id=?", (d["id"],))]
         if with_suggestions and d["lat"] is not None and d["status"] in OPEN_STATUSES:
@@ -279,13 +290,13 @@ def create_app(test_config=None):
              ("reported" if source == "bystander" else text(d.get("confidence"), 10) or "high"), source, 1 if d.get("simulated") else 0,
              text(d.get("name")), text(d.get("phone"), 20), text(d.get("blood_group"), 5),
              text(d.get("contact"), 20), text(d.get("note"), 200),
-             detector or {"sms": "sms", "camera": "camera", "bystander": "bystander", "safety": "safety-timer"}.get(source, "rules"),
+             detector or {"sms": "sms", "camera": "camera", "bystander": "bystander", "safety": "safety-timer", "overdue": "overdue-watch"}.get(source, "rules"),
              num(d.get("ml_prob")) if detector else None))
         row = db.execute("SELECT * FROM incidents WHERE id=?", (cur.lastrowid,)).fetchone()
         if row["contact"]:
             where = f"{lat:.5f},{lon:.5f}" if lat is not None else "unknown location"
             notify(db, row["id"], row["contact"],
-                   f"GoldenHour: possible crash involving {row['name'] or 'your contact'} at {where}. "
+                   f"{app.config['APP_NAME']}: possible crash involving {row['name'] or 'your contact'} at {where}. "
                    f"Control room has been alerted. Live status: {base_url()}/track/{row['client_id']}")
         jpeg = cam.decode_jpeg(d.get("snapshot"))
         if jpeg:                                           # opt-in dashcam frame from the rider's phone
@@ -298,6 +309,10 @@ def create_app(test_config=None):
     @app.get("/")
     def home():
         return render_template("home.html")
+
+    @app.get("/legal")
+    def legal():
+        return render_template("legal.html")
 
     @app.get("/rider")
     def rider():
@@ -469,7 +484,7 @@ def create_app(test_config=None):
                    "dispatched_at=? WHERE id=?", (amb["id"], hosp["id"], eta, time.time(), iid))
         if hosp["phone"]:                                      # pre-alert so the trauma team is ready (SMS provider is simulated)
             notify(db, iid, hosp["phone"],
-                   f"GoldenHour pre-alert: {inc['severity']} road-crash patient en route"
+                   f"{app.config['APP_NAME']} pre-alert: {inc['severity']} road-crash patient en route"
                    + (f", ambulance ETA to scene ~{eta} min" if eta is not None else "")
                    + (f", blood group {inc['blood_group']}" if inc["blood_group"] else "") + ". Please prepare the trauma team.")
         db.commit()
@@ -664,7 +679,7 @@ def create_app(test_config=None):
                         round(r["dispatched_at"] - r["created_at"]) if r["dispatched_at"] else None, r["eta_min"],
                         round(r["closed_at"] - r["created_at"]) if r["closed_at"] else None])
         resp = app.response_class(out.getvalue(), mimetype="text/csv")
-        resp.headers["Content-Disposition"] = "attachment; filename=goldenhour_incidents.csv"
+        resp.headers["Content-Disposition"] = "attachment; filename=raksharide_incidents.csv"
         return resp
 
     @app.get("/api/blackspots")
@@ -701,8 +716,10 @@ def create_app(test_config=None):
         return jsonify(ok=True)
 
     kit = {"get_db": get_db, "num": num, "rate_limited": rate_limited, "create_incident": create_incident,
-           "notify": notify, "dispatcher_required": dispatcher_required, "base_url": base_url}
+           "notify": notify, "dispatcher_required": dispatcher_required, "base_url": base_url,
+           "checkin": extras.make_checkin}
     riderkit.register(app, kit)
+    extras.register(app, kit)
     rk["sweep"] = kit["sweep"]
     return app
 

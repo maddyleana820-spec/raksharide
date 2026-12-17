@@ -18,14 +18,17 @@ def csrf_of(c, path):
     return html.split('name="_csrf" value="')[1].split('"')[0]
 
 
-def make_rider(app, email="asha@example.com", complete=True, tracker=False, cut=False):
+def make_rider(app, email="asha@example.com", complete=True, tracker=False, cut=False, licence=None):
     """A logged-in rider client with a finished profile (and optionally a registered tracker)."""
+    import zlib
+    licence = licence or "TN37 2019%07d" % (zlib.crc32(email.encode()) % 10**7)      # unique per rider (one licence, one account)
     c = app.test_client()
     tok = csrf_of(c, "/account/signup")
     r = c.post("/account/signup", data={"_csrf": tok, "email": email, "password": "correct-horse", "consent": "1"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/onboarding")
     if complete:
         assert c.put("/api/me/basic", json={"name": "Asha K", "phone": "98765 43210", "dob": "1999-04-02", "gender": "female", "city": "Coonoor"}).status_code == 200
+        assert c.put("/api/me/licence", json={"type": "DL", "number": licence, "valid_until": "2045-01-01", "confirm_18": True}).status_code == 200
         assert c.put("/api/me/vehicle", json={"reg_no": "tn 37 ab 1234", "kind": "motorcycle", "make_model": "Honda Shine"}).status_code == 200
         assert c.put("/api/me/personal", json={"c1_name": "Meena", "c1_phone": "+91 91234 56780", "c1_rel": "mother",
                                                "c2_name": "Ravi", "c2_phone": "9000000002"}).status_code == 200
@@ -35,8 +38,7 @@ def make_rider(app, email="asha@example.com", complete=True, tracker=False, cut=
     if tracker:
         t = c.post("/api/me/vehicle/tracker", json={}).json
         info = {"tracker_id": t["tracker_id"], "key": t["tracker_key"]}
-        if cut:
-            assert c.put("/api/me/vehicle/settings", json={"cut_enabled": True}).status_code == 200
+        assert c.put("/api/me/vehicle/settings", json={"cut_enabled": bool(cut)}).status_code == 200      # registering turns it ON by default
     return c, info
 
 

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Set up your profile - GoldenHour{% endblock %}
+{% block title %}Set up your profile - {{ app_name }}{% endblock %}
 {% block navr %}<form method="post" action="{{ url_for('account_logout') }}" style="margin:0"><button class="btn small ghost" type="submit">{{ icon('logout') }} Log out</button></form>{% endblock %}
 {% block body %}
 <div class="wrap" id="ob">
   <div class="card hero-card">
     <h1 id="obTitle">Set up your profile</h1>
-    <p id="obSub">Five short steps. Medical details and insurance are optional: you can skip them and add them later.</p>
+    <p id="obSub">Six short steps. Only insurance can be skipped: your licence and medical details are needed so the ambulance crew knows who you are and what to look out for.</p>
     <div class="steps" id="steps"></div>
   </div>
 
@@ -21,8 +21,22 @@
     <br><button class="btn gold block" data-save="basic">Save and continue</button>
   </details>
 
+  <details class="card step" id="s-licence" data-step="licence">
+    <summary><span class="n">2</span> Licence &middot; confirms you are 18+ <span class="st" id="st-licence"></span></summary>
+    <div class="seg" id="licSeg" style="grid-template-columns:repeat(2,1fr)">
+      <button type="button" data-lic="DL" class="on">Driving licence (DL)</button><button type="button" data-lic="LL">Learner's licence (LL)</button>
+    </div>
+    <label for="l-number">Licence number</label><input id="l-number" autocapitalize="characters" autocomplete="off" placeholder="TN37 20190001234">
+    <div id="licNow" class="small muted"></div>
+    <label for="l-valid">Valid until</label><input id="l-valid" type="date">
+    <label class="switch" style="margin-top:12px"><input type="checkbox" id="l-confirm"><span class="t"><b>I am 18 or older and I hold this licence</b><span>Riders under 18 cannot use this app.</span></span></label>
+    <div class="banner warn">{{ icon('alert') }}<div><b>Not verified with any authority.</b> This prototype only checks the number's format, that it has not expired and that its year fits your date of birth. It cannot tell whether the licence is real or yours, and a learner's licence does not by itself prove age. A real service would verify through an authorised government or DigiLocker service. Your number is stored for your account only, shown masked, and never sent to the control room.</div></div>
+    <div class="err" id="e-licence"></div>
+    <br><button class="btn gold block" data-save="licence">Save and continue</button>
+  </details>
+
   <details class="card step" id="s-vehicle" data-step="vehicle">
-    <summary><span class="n">2</span> Vehicle <span class="st" id="st-vehicle"></span></summary>
+    <summary><span class="n">3</span> Vehicle <span class="st" id="st-vehicle"></span></summary>
     <label for="v-reg">Registration number</label><input id="v-reg" placeholder="TN37AB1234" autocapitalize="characters" style="text-transform:uppercase">
     <div class="row"><div><label for="v-kind">Type</label><select id="v-kind"><option value="motorcycle">Motorcycle</option><option value="scooter">Scooter</option><option value="moped">Moped</option><option value="e-bike">E-bike</option><option value="other">Other</option></select></div>
       <div><label for="v-colour">Colour</label><input id="v-colour"></div></div>
@@ -33,7 +47,7 @@
   </details>
 
   <details class="card step" id="s-personal" data-step="personal">
-    <summary><span class="n">3</span> Personal &amp; emergency contacts <span class="st" id="st-personal"></span></summary>
+    <summary><span class="n">4</span> Personal &amp; emergency contacts <span class="st" id="st-personal"></span></summary>
     <label for="p-address">Home address <span class="muted">(optional)</span></label><input id="p-address" autocomplete="street-address">
     <h3>Emergency contact 1 <span class="muted">(required)</span></h3>
     <div class="row"><div><label for="c1-name">Name</label><input id="c1-name"></div><div><label for="c1-phone">Mobile</label><input id="c1-phone" inputmode="tel"></div></div>
@@ -47,20 +61,20 @@
   </details>
 
   <details class="card step" id="s-medical" data-step="medical">
-    <summary><span class="n">4</span> Medical details <span class="chip gold">optional</span> <span class="st" id="st-medical"></span></summary>
-    <div class="row"><div><label for="m-blood">Blood group</label><select id="m-blood"><option value="">Not sure</option>
+    <summary><span class="n">5</span> Medical details <span class="chip">required</span> <span class="st" id="st-medical"></span></summary>
+    <div class="row"><div><label for="m-blood">Blood group</label><select id="m-blood"><option value="">Choose&hellip;</option><option value="unknown">I don't know</option>
       <option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
       <div><label for="m-donor">Organ donor</label><select id="m-donor"><option value="">Prefer not to say</option><option value="yes">Yes</option><option value="no">No</option></select></div></div>
-    <label for="m-allergies">Allergies</label><input id="m-allergies" placeholder="e.g. penicillin">
-    <label for="m-conditions">Medical conditions</label><input id="m-conditions" placeholder="e.g. diabetes, asthma">
-    <label for="m-meds">Regular medicines</label><input id="m-meds">
-    <label class="switch" style="margin-top:12px"><input type="checkbox" id="m-consent"><span class="t"><b>I allow this to be shown to the ambulance crew and hospital during an emergency alert</b><span>It is shown only for an alert raised for you, never otherwise.</span></span></label>
+    <label for="m-allergies">Allergies <span class="muted">(write None if none)</span></label><input id="m-allergies" placeholder="e.g. penicillin, or None">
+    <label for="m-conditions">Medical conditions <span class="muted">(write None if none)</span></label><input id="m-conditions" placeholder="e.g. diabetes, asthma, or None">
+    <label for="m-meds">Regular medicines <span class="muted">(optional)</span></label><input id="m-meds">
+    <label class="switch" style="margin-top:12px"><input type="checkbox" id="m-consent"><span class="t"><b>I allow this to be shown to the ambulance crew and hospital during an emergency alert</b><span>Required. It is shown only for an alert raised for you, never otherwise.</span></span></label>
     <div class="err" id="e-medical"></div>
-    <div class="row" style="margin-top:14px"><button class="btn gold" data-save="medical">Save</button><button class="btn" data-skip="medical">Skip for now</button></div>
+    <div class="row" style="margin-top:14px"><button class="btn gold" data-save="medical">Save</button></div>
   </details>
 
   <details class="card step" id="s-insurance" data-step="insurance">
-    <summary><span class="n">5</span> Insurance <span class="chip gold">optional</span> <span class="st" id="st-insurance"></span></summary>
+    <summary><span class="n">6</span> Insurance <span class="chip gold">optional</span> <span class="st" id="st-insurance"></span></summary>
     <div class="seg" id="insSeg" style="grid-template-columns:repeat(3,1fr)">
       <button type="button" data-ins="have">I have it</button><button type="button" data-ins="interested">See plans</button><button type="button" data-ins="skipped">Skip</button>
     </div>
@@ -80,11 +94,13 @@
 
   <details class="card" id="s-tracker">
     <summary>{{ icon('gauge') }} Handlebar tracker &amp; engine cut-off <span class="chip">hardware</span></summary>
-    <p class="muted small">The optional GoldenHour tracker (GPS + button + small display + relay, see <code>hardware/README.md</code>) lets the app find your bike, cancel an alert with a button even if the phone is broken, and (if you switch it on) cut the engine <b>only after the bike has stopped</b>.</p>
+    <p class="muted small">The optional {{ app_name }} tracker (GPS + button + small display + relay, see <code>hardware/README.md</code>) lets the app find your bike, cancel an alert with a button even if the phone is broken, and (if you switch it on) cut the engine <b>only after the bike has stopped</b>.</p>
     <div id="trkInfo" class="small"></div>
     <button class="btn block" id="btnTracker">Register / reset tracker</button>
+    <button class="btn block" id="btnVirtual" style="margin-top:8px">Use the virtual bike (demo, no hardware)</button>
+    <div class="note">The virtual bike lets you watch the engine cut-off work in the app with no hardware: you choose Moving or Stopped on the rider page. It proves the software only, not a relay on a real bike.</div>
     <div id="trkKey" class="note"></div>
-    <label class="switch" style="margin-top:12px"><input type="checkbox" id="cutToggle"><span class="t"><b>Allow the engine cut-off</b><span>Off by default. Never cuts a moving bike; hold the button 3 s to restore. Needs the relay fitted by a mechanic.</span></span></label>
+    <label class="switch" style="margin-top:12px"><input type="checkbox" id="cutToggle"><span class="t"><b>Allow the engine cut-off</b><span>On once a tracker is registered. It only cuts after the tracker’s own GPS shows the bike has <b>stopped</b>, never a moving bike; hold the button 3 s to restore. A false alarm at a red light would stall the bike until you hold the button. Needs the relay fitted by a mechanic.</span></span></label>
     <div class="err" id="e-tracker"></div>
   </details>
 

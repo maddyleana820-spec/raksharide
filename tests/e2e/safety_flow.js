@@ -30,6 +30,11 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/'
   await open('s-basic');
   await p.fill('#b-name', 'Asha K'); await p.fill('#b-phone', '9876543210'); await p.fill('#b-dob', '1999-04-02'); await p.selectOption('#b-gender', 'female'); await p.fill('#b-city', 'Coonoor');
   await p.click('[data-save=basic]'); await p.waitForTimeout(500);
+  await open('s-licence');
+  await p.fill('#l-number', 'TN37 20190001234'); await p.fill('#l-valid', '2045-01-01');
+  await p.click('[data-save=licence]'); await p.waitForTimeout(500);
+  ok(/18/.test(await p.innerText('#e-licence')), 'licence step refuses without the "I am 18 or older" tick: ' + (await p.innerText('#e-licence')).slice(0, 50));
+  await p.check('#l-confirm'); await p.click('[data-save=licence]'); await p.waitForTimeout(500);
   await open('s-vehicle');
   await p.fill('#v-reg', 'TN37AB1234'); await p.fill('#v-model', 'Honda Shine');
   await p.click('[data-save=vehicle]'); await p.waitForTimeout(500);
@@ -38,17 +43,18 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/'
   await p.fill('#c2-name', 'Ravi'); await p.fill('#c2-phone', '9000000002');
   await p.click('[data-save=personal]'); await p.waitForTimeout(500);
   await open('s-medical');
-  await p.click('[data-skip=medical]'); await p.waitForTimeout(500);
+  ok(await p.locator('[data-skip=medical]').count() === 0, 'there is no Skip button on the medical step');
+  await p.click('[data-save=medical]'); await p.waitForTimeout(400);
+  ok(/blood group/i.test(await p.innerText('#e-medical')), 'empty medical step is refused: ' + (await p.innerText('#e-medical')).slice(0, 50));
+  await p.selectOption('#m-blood', 'O+'); await p.fill('#m-allergies', 'penicillin'); await p.fill('#m-conditions', 'None'); await p.check('#m-consent');
+  await p.click('[data-save=medical]'); await p.waitForTimeout(500);
   await open('s-insurance');
   await p.click('[data-ins=skipped]'); await p.click('[data-save=insurance]');
   await p.waitForSelector('#doneCard', { state: 'visible', timeout: 5000 });
-  ok(true, 'profile complete with medical + insurance skipped');
+  ok(true, 'profile complete: licence + medical filled in, insurance skipped');
   await shot(p, 'e2e_onboarding_done');
 
-  // ---- 4. register a tracker and enable the engine cut-off (through the same API the page uses)
-  const tr = await (await p.request.post(BASE + '/api/me/vehicle/tracker', { data: {} })).json();
-  await p.request.put(BASE + '/api/me/vehicle/settings', { data: { cut_enabled: true } });
-  ok(!!tr.tracker_key, 'tracker registered, key returned once');
+  // ---- 4. no hardware: use the virtual bike (switches the engine cut-off on)
 
   // ---- 5. rider app, signed in
   await p.goto(BASE + '/rider');
@@ -56,12 +62,28 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/'
   ok(/Asha K/.test(who) && /TN37AB1234/.test(who), 'rider app shows the signed-in rider and vehicle');
   ok(/safety timer/i.test(hero) && !/20-second/.test(hero), 'hero text describes the safety timer, not the guest 20 s flow');
   ok((await p.innerText('#vehBody')).includes('TN37AB1234'), 'vehicle card loaded');
+  await p.click('#btnVirtOn');
+  await p.waitForFunction(() => /ENGINE RUNNING/.test(document.getElementById('engState').textContent), null, { timeout: 8000 });
+  ok(true, 'virtual bike on, engine running');
+  const engine = () => p.innerText('#engState');
   await shot(p, 'e2e_rider_signed_in');
+
+  // ---- 5b. dead-zone watch: start, see the server clock, end
+  ok(/Alert if nothing is heard for 1 h 20 min/.test(await p.innerText('#zCalc')), 'watch form explains the 80 min allowance for 40 km at 40 km/h');
+  await p.click('#zStart');
+  await p.waitForFunction(() => /alert in/.test(document.getElementById('zState').textContent), null, { timeout: 8000 });
+  ok(/alert in 1 h (19|20) min/.test(await p.innerText('#zState')), 'watch is running with the server clock: ' + (await p.innerText('#zState')));
+  await shot(p, 'e2e_zone_watch');
+  await p.click('#zEnd');
+  await p.waitForFunction(() => document.getElementById('zoneIdle').style.display !== 'none', null, { timeout: 8000 });
+  ok(true, 'ending the watch returns to the start form');
 
   // ---- 6. phone dropped (simulated; demo clock 20 s) -> timer overlay
   await p.click('#simDrop');
   await p.waitForSelector('#safetyOv.show', { timeout: 15000 });
   ok(/PHONE DROPPED/.test(await p.innerText('#sfTitle')), 'phone drop started the safety timer');
+  await p.waitForFunction(() => /ENGINE CUT OFF/.test(document.getElementById('engState').textContent), null, { timeout: 15000 });
+  ok(true, 'bike was stopped: ENGINE CUT OFF while the timer runs');
   const c0 = parseInt(await p.innerText('#sfCount'), 10);
   ok(c0 > 10 && c0 <= 20, 'countdown shows the (demo) clock: ' + c0);
   await shot(p, 'e2e_timer');
@@ -78,6 +100,22 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/'
   ok(await p.locator('#safetyOv.show').count() === 0, 'holding 3 s cancels and closes the overlay');
   const st = await (await p.request.get(BASE + '/api/safety/active')).json();
   ok(st.session && st.session.status === 'cancelled' && st.session.cancelled_by === 'phone', 'server records cancelled by phone');
+  await p.waitForFunction(() => /ENGINE RUNNING/.test(document.getElementById('engState').textContent), null, { timeout: 10000 });
+  ok(true, 'the 3 s hold also restored the engine');
+
+  // ---- 7a. a MOVING bike is never cut; once it stops, it is
+  await p.click('#virtSeg button[data-kmh="40"]'); await p.waitForTimeout(2500);
+  await p.click('#simDrop'); await p.waitForSelector('#safetyOv.show', { timeout: 15000 });
+  await p.waitForTimeout(6000);
+  ok(!/CUT OFF/.test(await engine()), 'moving at 40 km/h: engine NOT cut (' + (await engine()) + ')');
+  await p.evaluate(() => document.querySelector('#virtSeg button[data-kmh="0"]').click());
+  await p.waitForFunction(() => /ENGINE CUT OFF/.test(document.getElementById('engState').textContent), null, { timeout: 12000 });
+  ok(true, 'bike stopped: ENGINE CUT OFF');
+  const b2 = await p.locator('#sfHold').boundingBox();
+  await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await p.mouse.down(); await p.waitForTimeout(3300); await p.mouse.up();
+  await p.waitForFunction(() => /ENGINE RUNNING/.test(document.getElementById('engState').textContent), null, { timeout: 10000 });
+  ok(true, 'held 3 s: engine restored');
+  await shot(p, 'e2e_engine_restored');
 
   // ---- 7b. no signal when the phone drops: falls back to the on-phone 20 s countdown (queued alert + SMS option)
   await ctx.setOffline(true);
@@ -108,7 +146,8 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/'
   const det = await d.innerText('#detail');
   ok(/safety timer/i.test(det) && /Phone dropped/.test(det) && /Asha K/.test(det), 'detail shows trigger, rider name');
   ok(/incident #\d+ opened/i.test(det) && /called \(simulated\)/i.test(det), 'timeline shows the escalation and says the calls are simulated');
-  ok(!/penicillin|Allergies/.test(det), 'no medical data shown (rider skipped it)');
+  ok(/penicillin/.test(det) && /O\+/.test(det), 'medical details (mandatory) are shown to the control room');
+  ok(!/TN372019|0001234/.test(det), 'licence number is not shown to the control room');
   await shot(d, 'e2e_dispatch_safety');
 
   ok(errs.length === 0, 'no JS errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

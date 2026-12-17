@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d1a">
-<title>{% block title %}GoldenHour{% endblock %}</title>
+<meta name="theme-color" content="#06101a">
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
@@ -12,7 +12,7 @@
 </head>
 <body>
 <div class="nav">
-  <a class="brand" href="{{ url_for('home') }}"><span class="logo">{{ icon('zap') }}</span><span>Golden<b>Hour</b></span></a>
+  <a class="brand" href="{{ url_for('home') }}"><span class="logo">{{ icon('shieldpulse') }}</span>{% set cut = (app_name|length * 0.6)|round|int %}<span>{{ app_name[:cut] }}<b>{{ app_name[cut:] }}</b></span></a>
   <a class="l{% if request.endpoint == 'rider' %} on{% endif %}" href="{{ url_for('rider') }}">{{ icon('phone') }}<span>Rider</span></a>
   <a class="l{% if request.endpoint == 'dispatch' %} on{% endif %}" href="{{ url_for('dispatch') }}">{{ icon('siren') }}<span>Control room</span></a>
   {% if rider_logged_in() %}<a class="l{% if request.endpoint == 'onboarding' %} on{% endif %}" href="{{ url_for('onboarding') }}">{{ icon('shield') }}<span>Account</span></a>{% endif %}

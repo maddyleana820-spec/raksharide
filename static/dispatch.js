@@ -1,4 +1,4 @@
-/* GoldenHour control room (polls every 3 s): incident queue | map + camera feed | incident detail. */
+/* RakshaRide control room (polls every 3 s): incident queue | map + camera feed | incident detail. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -144,6 +144,7 @@
     var b = [], src = i.simulated ? 'SIM' : (i.source || '').toUpperCase();
     if (i.source === 'bystander') b.push('<span class="pill src">BYSTANDER</span><span class="pill new" style="box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold);background:var(--gold-bg)">Unverified</span>');
     else if (i.source === 'camera') b.push('<span class="pill cam">Camera</span><span class="pill new" style="box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold);background:var(--gold-bg)">Verify</span>');
+    else if (i.source === 'overdue') b.push('<span class="pill src">' + (i.simulated ? 'SIM ' : '') + 'OVERDUE RIDER</span>');
     else if (i.source === 'safety') b.push('<span class="pill src">' + (i.simulated ? 'SIM ' : '') + 'SAFETY TIMER</span>' + (i.safety && i.safety.ignition && i.safety.ignition !== 'ok' ? '<span class="pill major">engine ' + esc({ cut: 'cut', cut_requested: 'cut pending', restore_requested: 'restoring' }[i.safety.ignition] || i.safety.ignition) + '</span>' : ''));
     else b.push('<span class="pill src">' + esc(src) + '</span>');
     if (i.simulated && i.source === 'camera') b.push('<span class="pill src">SIM</span>');
@@ -202,7 +203,7 @@
     });
     return h ? '<div class="sec"><h4>' + IC.cam + ' Evidence</h4>' + h + '</div>' : '';
   }
-  var TRIG = { phone_drop: 'Phone dropped', unusual: 'Unusual motion', crash: 'Crash detected by phone', manual: 'Rider asked for help', device_impact: 'Impact sensed on the bike (tracker)' };
+  var TRIG = { phone_drop: 'Phone dropped', unusual: 'Unusual motion', crash: 'Crash detected by phone', manual: 'Rider asked for help', device_impact: 'Impact sensed on the bike (tracker)', device_fall: 'Bike down: hit, then lying on its side (tracker)' };
   var IGN = { ok: 'normal', cut_requested: 'cut requested (waiting for the bike to stop)', cut: 'CUT - engine off', restore_requested: 'restoring' };
   function safetyHtml(sf) {
     var h = '<div class="sec"><h4>' + IC.alert + ' Safety timer</h4><dl class="kv"><dt>Trigger</dt><dd>' + esc(TRIG[sf.trigger] || sf.trigger) + '</dd>' +
@@ -220,10 +221,24 @@
       return '<div><span class="muted">' + new Date(e.ts * 1000).toLocaleTimeString() + '</span> &nbsp;' + esc(e.detail || e.event) + '</div>'; }).join('') + '</div></div>';
     return h;
   }
+  function zoneHtml(z) {
+    var h = '<div class="sec"><h4>' + IC.alert + ' Overdue rider (welfare check)</h4><div class="banner warn">' + IC.alert + '<div>This is <b>not a confirmed crash</b>. The rider said they would be out of signal for about ' +
+      esc(z.stretch_km) + ' km and nothing has been heard for ' + esc(z.silent_min) + ' min (allowed ' + esc(z.limit_min) + ' min). Search up to ~' + esc(z.stretch_km) + ' km along the road from the last position.</div></div><dl class="kv">';
+    if (z.last_heard) h += '<dt>Last heard</dt><dd>' + z.last_heard.lat.toFixed(5) + ', ' + z.last_heard.lon.toFixed(5) + ' (' + Math.round(z.last_heard.age_s / 60) + ' min ago, via ' + esc(z.last_heard.source) + ')' +
+      (z.last_heard.speed_kmh != null ? ' at ' + Math.round(z.last_heard.speed_kmh) + ' km/h' : '') + '</dd>';
+    else h += '<dt>Last heard</dt><dd>no position was heard after the watch started</dd>';
+    h += '</dl>';
+    if (z.medical) h += '<h4 style="margin-top:10px">Medical (rider consented to share)</h4><dl class="kv"><dt>Blood group</dt><dd>' + esc(z.medical.blood_group || '-') + '</dd><dt>Allergies</dt><dd>' + esc(z.medical.allergies || '-') +
+      '</dd><dt>Conditions</dt><dd>' + esc(z.medical.conditions || '-') + '</dd></dl>';
+    if ((z.contacts || []).length) h += '<h4 style="margin-top:10px">Contacts told</h4><dl class="kv">' + z.contacts.map(function (c) { return '<dt>' + esc(c.relation || 'Contact') + '</dt><dd>' + esc(c.name || '') + ' ' + esc(c.phone) + '</dd>'; }).join('') + '</dl>';
+    h += '<h4 style="margin-top:10px">Timeline</h4><div class="small">' + (z.timeline || []).map(function (e) {
+      return '<div><span class="muted">' + new Date(e.ts * 1000).toLocaleTimeString() + '</span> &nbsp;' + esc(e.detail || e.event) + '</div>'; }).join('') + '</div></div>';
+    return h;
+  }
   function renderDetail(force) {
     var i = current(), el = $('detail');
     if (!i) { el.innerHTML = '<div class="empty">' + IC.siren + '<div>Select an incident from the queue.</div></div>'; return; }
-    var sig = i.status + '|' + i.id + '|' + (i.camera_evidence || []).length + '|' + (i.snapshot_ids || []).length + '|' + (i.related_incidents || []).length + '|' + (i.safety ? i.safety.timeline.length + (i.safety.ignition || '') : '');
+    var sig = i.status + '|' + i.id + '|' + (i.camera_evidence || []).length + '|' + (i.snapshot_ids || []).length + '|' + (i.related_incidents || []).length + '|' + (i.safety ? i.safety.timeline.length + (i.safety.ignition || '') : '') + '|' + (i.zone ? i.zone.timeline.length + i.zone.status : '');
     if (!force && el.dataset.sig === sig) return;   // do not clobber the dispatcher's selection on each poll
     el.dataset.sig = sig;
     var isCam = i.source === 'camera';
@@ -239,6 +254,7 @@
     if (!isCam) h += '<div class="sec"><h4>Rider</h4><dl class="kv"><dt>Phone</dt><dd>' + esc(i.phone || '-') + '</dd><dt>Blood group</dt><dd>' + esc(i.blood_group || '-') +
       '</dd><dt>Contact</dt><dd>' + esc(i.contact || '-') + '</dd></dl></div>';
     if (i.safety) h += safetyHtml(i.safety);
+    if (i.zone) h += zoneHtml(i.zone);
     if (i.lat != null) h += '<div class="small" style="margin-top:10px">Location: ' + i.lat.toFixed(5) + ', ' + i.lon.toFixed(5) + (i.accuracy_m ? ' (&plusmn;' + Math.round(i.accuracy_m) + ' m)' : '') +
       ' &middot; <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + i.lat + '&mlon=' + i.lon + '#map=16/' + i.lat + '/' + i.lon + '">open map</a></div>';
     else h += '<div class="banner warn">' + IC.alert + '<div><b>No GPS location received &mdash; call the rider on ' + esc(i.phone || 'their number') + '.</b></div></div>';
@@ -266,6 +282,12 @@
     if (i.notifications && i.notifications.length) {
       h += '<div class="note" style="margin-top:12px">Emergency-contact SMS (' + (i.notifications[0].simulated ? '<b>simulated</b> - provider not connected' : 'sent') + '): ' + esc(i.notifications[0].to_number) + ' &mdash; &ldquo;' + esc(i.notifications[0].body) + '&rdquo;</div>';
     }
+    if (i.checkins && i.checkins.length) {
+      h += '<div class="sec"><h4>Contact check-in</h4><table>' + i.checkins.map(function (c) {
+        return '<tr><td>' + esc(c.contact_name || c.contact_phone) + '</td><td>' + (c.label ? '<b>' + esc(c.label) + '</b>' : '<span class="muted">link sent, no answer yet</span>') + '</td></tr>';
+      }).join('') + '</table></div>';
+    }
+    h += '<div class="small" style="margin-top:10px"><a href="/incident/' + i.id + '/report" target="_blank" rel="noopener" id="lnkReport">Open printable incident report</a></div>';
     el.innerHTML = h;
     Array.prototype.forEach.call(el.querySelectorAll('[data-goto]'), function (a) { a.onclick = function (e) { e.preventDefault(); select(+a.dataset.goto); }; });
     Array.prototype.forEach.call(el.querySelectorAll('input[name=amb]'), function (r) { r.onchange = function () { pick.amb = +r.value; renderDetail(true); drawLines(); }; });

@@ -1,4 +1,4 @@
-/* GoldenHour rider app: sensors -> detector -> countdown -> alert (data, queue, or SMS). */
+/* RakshaRide rider app: sensors -> detector -> countdown -> alert (data, queue, or SMS). */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -95,7 +95,7 @@
     $('vState').textContent = state === 'off' ? 'off' : (simulating ? 'simulating' : 'watching');
     $('tState').className = 'tile' + (state === 'watch' ? ' ok' : '');
     $('heroTitle').textContent = state === 'off' ? 'Monitoring is off' : (simulating ? 'Simulation running' : 'Watching your ride');
-    var idleText = ACCT ? 'Mount the phone and start a trip. A crash, a phone drop or unusual motion starts a safety timer; if you do not hold the cancel button for 3 seconds before it ends, the ambulance line and your contacts are alerted. The timer runs on the server, so it still works if this screen breaks.'
+    var idleText = ACCT ? 'Mount the phone and start a trip. A crash or phone drop starts a safety timer: hold the cancel button for 3 s, or help is called. The timer runs on the server.'
                         : 'Mount the phone, keep the screen on, and start a trip. A crash starts a 20-second countdown before anyone is alerted.';
     $('heroSub').textContent = state === 'off' ? idleText
       : (simulating ? 'Synthetic sensor data is running through the real detector.'

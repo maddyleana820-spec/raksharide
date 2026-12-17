@@ -67,7 +67,7 @@ def main():
     lines = []
     lines.append(f"Synthetic evaluation - {args.n} traces per scenario, seed {args.seed}")
     lines.append("")
-    lines.append("| Scenario | Should alert? | GoldenHour alerts | Impact-only baseline alerts |")
+    lines.append("| Scenario | Should alert? | RakshaRide alerts | Impact-only baseline alerts |")
     lines.append("|---|---|---|---|")
     for r in rows:
         lines.append(f"| {r['desc']} | {'YES' if r['is_crash'] else 'no'} | "

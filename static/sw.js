@@ -1,6 +1,6 @@
 // Caches the rider app shell so it still opens with no signal on a ghat road.
-const CACHE = 'goldenhour-v5';
-const SHELL = ['/rider', '/static/style.css', '/static/detector.js', '/static/mldetector.js', '/static/ml_model.json', '/static/ml_model_v1.json', '/static/ml_model_v3.json', '/static/rider.js', '/static/safety.js', '/static/safetywatch.js',
+const CACHE = 'goldenhour-v11';
+const SHELL = ['/rider', '/static/style.css', '/static/detector.js', '/static/mldetector.js', '/static/ml_model.json', '/static/ml_model_v1.json', '/static/ml_model_v3.json', '/static/rider.js', '/static/safety.js', '/static/i18n.js', '/static/safetywatch.js', '/static/zonewatch.js',
                '/static/icon.svg', '/static/manifest.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

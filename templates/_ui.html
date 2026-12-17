@@ -1,0 +1,5 @@
+{% from "_icons.html" import icon %}
+{# Branded heading for sign-in style pages. Usage: {% from "_ui.html" import authhead %}{{ authhead("Welcome back", "Log in to your rider account") }} #}
+{% macro authhead(title, sub) -%}
+<div class="authhead"><span class="logo">{{ icon('shieldpulse') }}</span><h1>{{ title }}</h1><p>{{ sub }}</p></div>
+{%- endmacro %}

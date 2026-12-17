@@ -41,4 +41,4 @@ class String {
 };
 struct Print { void print(...) {} void println(...) {} void printf(const char*, ...) {} };
 struct HardwareSerial : Print { void begin(...) {} int available() { return 0; } int read() { return 0; } };
-extern HardwareSerial Serial, Serial2;
+extern HardwareSerial Serial, Serial1, Serial2;

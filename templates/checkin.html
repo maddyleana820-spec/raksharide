@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Check in - {{ app_name }}{% endblock %}
+{% block body %}
+<div class="wrap">
+  <div class="card hero-card">
+    <h1>Can you reach them?</h1>
+    <p>A rider whose emergency contact is you did not respond to the safety timer. The ambulance control room has been alerted.
+       Tell us what you find, so the control room knows.</p>
+  </div>
+  <div class="card">
+    {% if row.response %}
+    <div class="note" id="ciDone"><b>Thank you.</b> Your answer was sent to the control room: <b>{{ answers[row.response] }}</b>.</div>
+    <p class="small muted">You can change your answer below. If anyone is hurt, call <b>112</b> yourself.</p>
+    {% endif %}
+    <form method="post" id="ciForm">
+      <div style="display:grid;gap:10px">
+        <button class="btn primary block" name="answer" value="reached">I reached them - they are safe</button>
+        <button class="btn block" name="answer" value="on_way">I am on the way to them</button>
+        <button class="btn danger block" name="answer" value="cannot_reach">I cannot reach them</button>
+      </div>
+    </form>
+    <br><a class="btn block" href="tel:112">Call 112</a>
+    <p class="small muted">This link is private to you. It shows no medical details. Status of the response: <a href="{{ url_for('track', client_id=inc.client_id) }}">live tracker</a>.</p>
+  </div>
+</div>
+{% endblock %}

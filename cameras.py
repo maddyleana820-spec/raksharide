@@ -1,4 +1,4 @@
-"""Camera integration helpers for GoldenHour (no web framework in here, so it is easy to test).
+"""Camera integration helpers for RakshaRide (no web framework in here, so it is easy to test).
 
 Two ways a camera takes part:
   1. ROADSIDE / CCTV / ATMS systems POST events to /api/camera/events (X-Camera-Key header). A camera event can
